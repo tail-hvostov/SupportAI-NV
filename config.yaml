@@ -27,7 +27,7 @@ tlite_generator:
 qdrant:
   host: "localhost"
   port: 6333
-  collection: "rag_debug2"
+  collection: ":memory:"
 
 rag:
   encoder_top_limit: 20
