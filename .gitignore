@@ -223,3 +223,4 @@ rag_new_venv/
 datasets/
 local_models/
 */uploads/*
+.python-version
