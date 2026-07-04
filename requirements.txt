@@ -1,0 +1,17 @@
+--extra-index-url https://download.pytorch.org/whl/cu126
+--extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124
+numpy
+torch==2.12.0+cu126
+qdrant-client
+llama-cpp-python
+python-multipart
+transformers
+pydantic
+flask
+flask_cors
+sentence_transformers
+email_reply_parser
+beautifulsoup4
+aiohttp
+dynaconf
+spectree

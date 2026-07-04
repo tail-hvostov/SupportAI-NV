@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>RAG Chat</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="container">
+    <nav class="tabs">
+        <button class="tab active" data-tab="chat">Чат</button>
+        <button class="tab" data-tab="panel">Контрольная панель</button>
+    </nav>
+
+    <!-- ============ CHAT TAB ============ -->
+    <section class="tab-content active" id="tab-chat">
+        <header class="chat-header">
+            <div class="avatar avatar-bot"></div>
+            <div class="header-info">
+                <div class="header-name">Григорий</div>
+                <div class="header-status">онлайн</div>
+            </div>
+            <button class="icon-btn clear-history-btn" id="clearHistoryBtn" title="Очистить историю сообщений" aria-label="Очистить историю">🗑</button>
+        </header>
+
+        <div class="messages" id="messages"></div>
+
+        <form class="input" id="inputForm" autocomplete="off">
+            <div class="avatar avatar-user"></div>
+            <input type="text" id="input" placeholder="Напишите сообщение..." />
+            <button type="submit" class="send-btn" aria-label="Отправить">➤</button>
+        </form>
+    </section>
+
+    <!-- ============ CONTROL PANEL TAB ============ -->
+    <section class="tab-content" id="tab-panel">
+        <div class="panel">
+            <h2 class="panel-title">Контрольная панель</h2>
+
+            <!-- Wipe DB -->
+            <div class="card">
+                <h3 class="card-title">База знаний</h3>
+                <p class="card-desc">Полная очистка Qdrant. Действие необратимо.</p>
+                <button class="btn btn-danger" id="wipeBtn">Очистить БД</button>
+            </div>
+
+            <!-- Single QA -->
+            <div class="card">
+                <h3 class="card-title">Обновить одну пару</h3>
+                <p class="card-desc">Изменяет ответ для конкретного вопроса (<code>PUT /api/update_qa</code>).</p>
+                <label class="field-label">Вопрос</label>
+                <input type="text" id="singleQ" class="field" placeholder="Как войти в eduroam?">
+                <label class="field-label">Ответ</label>
+                <textarea id="singleA" class="field" rows="3" placeholder="Используйте логин..."></textarea>
+                <button class="btn btn-primary" id="singleQaBtn">Сохранить пару</button>
+            </div>
+
+            <!-- Bulk QA -->
+            <div class="card">
+                <h3 class="card-title">Групповое обновление</h3>
+                <p class="card-desc">Одна тематическая группа. <code>PUT /api/update_questions_answers</code></p>
+                <label class="field-label">Вопрос-образец</label>
+                <input type="text" id="bulkQ" class="field" placeholder="Не могу зайти в личный кабинет">
+                <label class="field-label">Новый ответ</label>
+                <textarea id="bulkA" class="field" rows="3" placeholder="Здравствуйте. Ваш аккаунт активен..."></textarea>
+                <label class="field-label">Количество вопросов (num_questions)</label>
+                <input type="number" id="bulkN" class="field" min="1" value="10">
+                <button class="btn btn-primary" id="bulkQaBtn">Обновить группу</button>
+            </div>
+
+            <!-- System prompt -->
+            <div class="card">
+                <h3 class="card-title">Системный промпт</h3>
+                <p class="card-desc">Инструкция для поведения бота.</p>
+                <label class="field-label">Промпт</label>
+                <textarea id="sysPrompt" class="field" rows="6" placeholder="Выполняй инструкции как работник университета..."></textarea>
+                <button class="btn btn-primary" id="sysPromptBtn">Применить промпт</button>
+            </div>
+
+            <!-- Parse Gitlab -->
+            <div class="card">
+                <h3 class="card-title">Парсинг GitLab</h3>
+                <p class="card-desc"><code>POST /api/parse_gitlab</code></p>
+                <label class="field-label">URL репозитория</label>
+                <input type="text" id="gitlabUrl" class="field" placeholder="https://gitlab.example.com/...">
+                <label class="field-label">Access token</label>
+                <input type="text" id="gitlabToken" class="field" placeholder="access_token">
+                <label class="checkbox-row">
+                    <input type="checkbox" id="gitlabCompression">
+                    <span>compression_needed</span>
+                </label>
+                <label class="field-label">compression_threshold (0.0 – 1.0)</label>
+                <input type="number" id="gitlabThreshold" class="field" min="0" max="1" step="0.05" value="0.5">
+                <label class="checkbox-row">
+                    <input type="checkbox" id="gitlabOnlyFirst">
+                    <span>only_first_quans</span>
+                </label>
+                <label class="checkbox-row">
+                    <input type="checkbox" id="gitlabConfidential">
+                    <span>confidential_included</span>
+                </label>
+                <button class="btn btn-primary" id="gitlabBtn">Запустить парсинг</button>
+            </div>
+
+            <!-- Parse attachment -->
+            <div class="card">
+                <h3 class="card-title">Парсинг файла (выгрузка GitLab)</h3>
+                <p class="card-desc"><code>PUT /api/parse_attachment</code> (multipart/form-data)</p>
+                <label class="field-label">Файл</label>
+                <input type="file" id="attachFile" class="field">
+                <label class="checkbox-row">
+                    <input type="checkbox" id="attachCompression">
+                    <span>compression_needed</span>
+                </label>
+                <label class="field-label">compression_threshold (0.0 – 1.0)</label>
+                <input type="number" id="attachThreshold" class="field" min="0" max="1" step="0.05" value="0.5">
+                <label class="checkbox-row">
+                    <input type="checkbox" id="attachOnlyFirst">
+                    <span>only_first_quans</span>
+                </label>
+                <label class="checkbox-row">
+                    <input type="checkbox" id="attachConfidential">
+                    <span>confidential_included</span>
+                </label>
+                <button class="btn btn-primary" id="attachBtn">Отправить файл</button>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script src="/static/index.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+    "exclude": [
+        "**/node_modules",
+        "**/__pycache__",
+        "**/.*",
+        "rag_new_venv",
+        "datasets/*"
+    ],
+    "typeCheckingMode": "off",
+    "reportConstantRedefinition": "error",
+    "reportUndefinedVariable": "error",
+    "reportAttributeAccessIssue": "error",
+    "reportAbstractUsage": "error",
+    "reportUnusedVariable": "warning",
+    "reportDuplicateImport": "warning",
+    "reportCallIssue": "error",
+    "reportImportCycles": "warning",
+    "reportUnusedImport": "warning",
+    "reportReturnType": "error",
+    "reportSelfClsParameterName": "error",
+    "reportPrivateUsage": "warning",
+    "reportUnusedFunction": "warning",
+    "reportAssignmentType": "error",
+    "reportInvalidTypeVarUse": "warning"
+}
