@@ -1,0 +1,16 @@
+numpy<2
+torch
+qdrant-client
+llama-cpp-python
+python-multipart
+transformers<5.0.0
+pydantic
+flask
+flask_cors
+sentence_transformers
+email_reply_parser
+beautifulsoup4
+aiohttp
+dynaconf
+spectree
+ijson
