@@ -1,0 +1,6 @@
+Гайд по запуску через venv:
+1. python3 -m venv rag_new_venv
+2. CMAKE_ARGS="-DGGML_CUDA=on" rag_new_venv/bin/pip install -r requirements.txt
+3. source venv/bin/activate
+4. python3 main.py
+5. deactivate

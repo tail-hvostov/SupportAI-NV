@@ -1,0 +1,15 @@
+Я писал на ПК с gtx1080ti. У меня возникли проблемы с pytorch и cuda.
+Для requirements.txt я нагенерировал костыли для pytorch.
+
+У меня много проблем было. В итоге с квеном пришли к этому:
+sudo apt install nvidia-cuda-toolkit
+pip uninstall llama-cpp-python -y
+CMAKE_ARGS="-DGGML_CUDA=on" pip install llama-cpp-python --force-reinstall --no-cache-dir --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124
+
+Апдейт, но вроде функционально не отличается от предыдущего
+CMAKE_ARGS="-DGGML_CUDA=on -DLLAMA_CUBLAS=on" pip install llama-cpp-python --force-reinstall --no-cache-dir --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124
+
+Короче, важно, чтобы Llama создавалась до SentenceTransformer,
+иначе попа будет болеть.
+
+Попробую потом перегенерировать requirements.txt

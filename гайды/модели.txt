@@ -1,0 +1,21 @@
+Эмбеддер брал отсюда: https://huggingface.co/google-bert/bert-base-multilingual-cased/tree/main
+Качал его этим скриптом:
+
+from huggingface_hub import snapshot_download
+
+model_id = "intfloat/multilingual-e5-base"
+# Укажите путь, куда вы хотите сохранить модель (например, './local_models/multilingual-e5-base')
+local_path = "./local_models/multilingual-e5-base"
+
+print(f"Скачивание модели в {local_path}...")
+snapshot_download(
+    repo_id=model_id,
+    local_dir=local_path,
+    local_dir_use_symlinks=False # Важно: копирует файлы физически, а не создает ссылки
+)
+print("Модель успешно скачана!")
+
+Этим же скриптом можно выкачать reranker: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
+
+Основная модель отсюда: https://huggingface.co/aovchinnikov/T-lite-it-1.0-Q4_K_M-GGUF
+Либо её более новый аналог: https://huggingface.co/t-tech/T-lite-it-2.1-GGUF
