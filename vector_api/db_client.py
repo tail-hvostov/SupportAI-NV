@@ -35,8 +35,7 @@ class DatabaseClient:
         config = DatabaseClientConfig.model_validate(settings.get("qdrant") or {})
 
         self.collection_name = config.collection
-        self.client = QdrantClient(":memory:")
-        #self.client = QdrantClient(host=config.host, port=config.port, timeout = 3600.0)
+        self.client = QdrantClient(host=config.host, port=config.port, timeout = 3600.0)
         self.embed_size = embed_size
         if not self.client.collection_exists(self.collection_name):
             self.client.create_collection(

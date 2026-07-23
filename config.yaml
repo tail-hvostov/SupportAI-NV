@@ -12,7 +12,7 @@ e5_base_encoder:
 
 qwen3_reranker:
   model_path: "local_models/Qwen3-Reranker-0.6B" #Можно пропустить, чтобы качалось из интернета
-  device: "cuda"
+  device: "mps"
   main_gpu: 0 #Имеет смысл только для cuda
 
 tlite_generator:
@@ -27,7 +27,7 @@ tlite_generator:
 qdrant:
   host: "localhost"
   port: 6333
-  collection: ":memory:"
+  collection: "rag_debug3"
 
 rag:
   encoder_top_limit: 20
