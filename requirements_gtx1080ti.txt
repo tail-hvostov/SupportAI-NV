@@ -16,3 +16,4 @@ aiohttp
 dynaconf
 spectree
 ijson
+pytest
