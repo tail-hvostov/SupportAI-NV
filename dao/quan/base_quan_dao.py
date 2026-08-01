@@ -12,7 +12,7 @@ class BaseQuanDAO(ABC):
         pass
 
     @abstractmethod
-    def search_data(self, query_vector: list, limit: int, threshold: float, min_rating: float | None = None) -> list[SignedQuan]:
+    def search_data(self, query_vector: np.ndarray, limit: int, threshold: float, min_rating: float | None = None) -> list[SignedQuan]:
         """
         Метод поиска похожих вопросов в Qdrant (в пространстве на основе косинусного сходства).
         query_vector - вектор вопроса.

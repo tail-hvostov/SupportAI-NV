@@ -133,7 +133,7 @@ class RAG:
         ]
         passages = [RAG.__format_encoder_passage(quan) for quan in quans]
         vecs = self.encoder.encode_passage(passages)
-        self.quan_dao.add_data(vecs, quans) # pyright: ignore[reportArgumentType]
+        self.quan_dao.add_data(vecs, quans)
     
     def __normalize_rating_sigmoid(self, rating: float) -> float:
         return 1 / (1 + math.exp(-rating * self.config.rating_sigmoid_multiplier))
@@ -188,7 +188,7 @@ class RAG:
     
     def __retrieve_similar_answers(self, question : str) -> list[SignedQuan]:
         input_ids = self.encoder.encode_query(question)
-        similar_ans = self.quan_dao.search_data(input_ids, self.config.encoder_top_limit, # pyright: ignore[reportArgumentType]
+        similar_ans = self.quan_dao.search_data(input_ids, self.config.encoder_top_limit,
                                           self.config.encoder_threshold, self.config.min_get_rating)
         return similar_ans
     
@@ -256,14 +256,14 @@ class RAG:
                 if options.compression_needed:
                     print("Сжатие набора вопросов-ответов")
                     vecs, quans = compress_quans(
-                        vecs, quans, # pyright: ignore[reportArgumentType]
+                        vecs, quans,
                         options.compression_threshold
                         if options.compression_threshold is not None
                         else self.config.compression_threshold
                     )
                     print(f"Осталось {len(quans)} вопросов-ответов")
                 print("Занесение данных в Qdrant")
-                self.quan_dao.add_data(vecs, quans) # pyright: ignore[reportArgumentType]
+                self.quan_dao.add_data(vecs, quans)
         except GitlabLoaderException as e:
             raise ServiceFailedDependencyException(e.message)
 
@@ -292,7 +292,7 @@ class RAG:
         n_question - количество вопросов, которые мы хотим изменить, тип int.
         """
         input_ids = self.encoder.encode_query(question)
-        similar_results = self.quan_dao.search_data(input_ids, n_question, self.config.update_quans_threshold) # pyright: ignore[reportArgumentType]
+        similar_results = self.quan_dao.search_data(input_ids, n_question, self.config.update_quans_threshold)
         self.quan_dao.remove_by_ids([i.id for i in similar_results])
 
         new_questions : list[str] = []

@@ -46,7 +46,7 @@ class E5BaseEncoder(BaseEncoder):
             'passage': 'passage: '
         }
 
-    def encode_query(self, inp : str | list[str]):
+    def encode_query(self, inp : str | list[str]) -> np.ndarray:
         if isinstance(inp, str) and (len(inp) >= self.batch_chunk_size):
             embedding = self.encoder.encode_query(
                 inp,
@@ -62,9 +62,9 @@ class E5BaseEncoder(BaseEncoder):
                 device=self.main_device,
                 prompt_name='query'
             )
-        return embedding
+        return embedding # pyright: ignore[reportReturnType]
     
-    def encode_passage(self, inp : str | list[str]):
+    def encode_passage(self, inp : str | list[str]) -> np.ndarray:
         if isinstance(inp, str) and (len(inp) >= self.batch_chunk_size):
             embedding = self.encoder.encode_document(
                 inp, 
@@ -80,7 +80,7 @@ class E5BaseEncoder(BaseEncoder):
                 device=self.main_device,
                 prompt_name='passage'
             )
-        return embedding
+        return embedding # pyright: ignore[reportReturnType]
     
     def get_embedding_size(self) -> int:
         return self.encoder.get_embedding_dimension() # type: ignore

@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from pydantic import BaseModel
+import numpy as np
 
 class BaseEncoderConfig(BaseModel):
     model_path : str
@@ -7,7 +8,7 @@ class BaseEncoderConfig(BaseModel):
 class BaseEncoder(ABC):
 
     @abstractmethod
-    def encode_query(self, inp : str | list[str]):
+    def encode_query(self, inp : str | list[str]) -> np.ndarray:
         """
         Метод для кодирования вопроса пользователя.
         Может принимать как один, так и список вопросов.
@@ -17,7 +18,7 @@ class BaseEncoder(ABC):
         pass
 
     @abstractmethod
-    def encode_passage(self, inp : str | list[str]):
+    def encode_passage(self, inp : str | list[str]) -> np.ndarray:
         """
         Метод для кодирования сохранённых вопросов.
         Может принимать как один, так и список вопросов.

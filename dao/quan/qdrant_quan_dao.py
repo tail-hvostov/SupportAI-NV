@@ -47,8 +47,8 @@ class QdrantQuanDAO(BaseQuanDAO):
     @staticmethod
     def __create_quan_from_payload(payload : dict) -> Quan:
         result = Quan(**payload)
-        #Из БД прилетает как строка.
-        result.rating_updated = date.fromisoformat(result.rating_updated) # pyright: ignore[reportArgumentType]
+        if result.rating_updated is str:
+            result.rating_updated = date.fromisoformat(result.rating_updated)
         return result
 
     def add_data(self, vectors: np.ndarray, quans: list[Quan]):
@@ -77,7 +77,7 @@ class QdrantQuanDAO(BaseQuanDAO):
                 points=points,
             )
 
-    def search_data(self, query_vector: list, limit: int, threshold: float, min_rating: float | None = None) -> list[SignedQuan]:
+    def search_data(self, query_vector: np.ndarray, limit: int, threshold: float, min_rating: float | None = None) -> list[SignedQuan]:
         if min_rating is None:
             query_filter = None
         else:
