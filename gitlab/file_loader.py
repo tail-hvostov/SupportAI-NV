@@ -1,4 +1,5 @@
 import ijson
+from dao.quan.structs import Quan
 from gitlab.issue_trial.issue_trial import (
     IssueTrial,
     IssueTrialOptions
@@ -7,7 +8,6 @@ from gitlab.base_loader import (
     BaseGitlabLoader,
     GitlabLoaderException
 )
-from structs.quan import Quan
 
 class FileGitlabLoader(BaseGitlabLoader):
     input_file : str

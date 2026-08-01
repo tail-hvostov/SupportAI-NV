@@ -1,5 +1,5 @@
+from dao.quan.structs import Quan
 from structs.dialog_quan import DialogQuan
-from structs.quan import Quan
 
 def get_context(similar_quans : list[Quan], history: list[DialogQuan]) -> str:
     """

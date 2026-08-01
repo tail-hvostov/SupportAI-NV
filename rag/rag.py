@@ -1,16 +1,14 @@
 from copy import deepcopy
 from enum import Enum
-import numpy as np
+from dao.quan.base_quan_dao import BaseQuanDAO
 from rag.intent_resolver import IntentResolver, IntentResolverConfig
-from structs.db_quan import DbQuan
+from dao.quan.structs import SignedQuan, Quan
 from structs.dialog_quan import DialogQuan
-from structs.quan import Quan
 from llm.encoders.base_encoder import BaseEncoder
 from llm.generators.base_generator import BaseGenerator
 from llm.rerankers.base_reranker import BaseReranker
 from rag.context import get_context, get_context_to_update
 from structs.question_intents import QuestionIntents
-from vector_api.db_client import DatabaseClient
 from gitlab.remote_loader import RemoteGitlabLoader
 from web.service_exceptions import (
     ServiceObjectNotFoundException,
@@ -90,7 +88,7 @@ class RAG:
     generator : BaseGenerator
     encoder : BaseEncoder
     reranker : BaseReranker | None
-    db : DatabaseClient
+    quan_dao : BaseQuanDAO
     sys_prompt : str
     config : RAGConfig
     intent_resolver : IntentResolver
@@ -98,7 +96,7 @@ class RAG:
     LEGACY_STOP_WORDS = "legacy"
 
     def __init__(self, generator : BaseGenerator, encoder : BaseEncoder,
-                 reranker : BaseReranker | None, db : DatabaseClient):
+                 reranker : BaseReranker | None, quan_dao : BaseQuanDAO):
         """
         Инициализация системы.
         """
@@ -106,7 +104,7 @@ class RAG:
         self.generator = generator
         self.encoder = encoder
         self.reranker = reranker
-        self.db = db
+        self.quan_dao = quan_dao
         self.sys_prompt = self.config.system_prompt.strip()
         self.intent_resolver = IntentResolver(generator, self.config.intents)
 
@@ -129,13 +127,13 @@ class RAG:
         questions - вопросы в формате массива numpy
         answers - ответы в формате массива numpy
         """
-        quans = np.array([
+        quans = [
             Quan(question, answer, self.config.manual_rating, datetime.date.today())
             for question, answer in zip(questions, answers)
-        ])
+        ]
         passages = [RAG.__format_encoder_passage(quan) for quan in quans]
         vecs = self.encoder.encode_passage(passages)
-        self.db.add_data(vecs, quans) # pyright: ignore[reportArgumentType]
+        self.quan_dao.add_data(vecs, quans) # pyright: ignore[reportArgumentType]
     
     def __normalize_rating_sigmoid(self, rating: float) -> float:
         return 1 / (1 + math.exp(-rating * self.config.rating_sigmoid_multiplier))
@@ -159,7 +157,7 @@ class RAG:
                 return history[i:]
         return history
     
-    def __make_chat_reply(self, proto_result : DialogQuan, history : list[DialogQuan], similar_ans : list[DbQuan]) -> RAGChatReply:
+    def __make_chat_reply(self, proto_result : DialogQuan, history : list[DialogQuan], similar_ans : list[SignedQuan]) -> RAGChatReply:
         """
         Генерирует ответ на запрос либо возвращает стандартный,
         если нет похожих вопросов-ответов.
@@ -188,13 +186,13 @@ class RAG:
             ids=[i.id for i in similar_ans]
         )
     
-    def __retrieve_similar_answers(self, question : str) -> list[DbQuan]:
+    def __retrieve_similar_answers(self, question : str) -> list[SignedQuan]:
         input_ids = self.encoder.encode_query(question)
-        similar_ans = self.db.search_data(input_ids, self.config.encoder_top_limit, # pyright: ignore[reportArgumentType]
+        similar_ans = self.quan_dao.search_data(input_ids, self.config.encoder_top_limit, # pyright: ignore[reportArgumentType]
                                           self.config.encoder_threshold, self.config.min_get_rating)
         return similar_ans
     
-    def __rerank_similar_answers(self, question : str, similar_ans : list[DbQuan]) -> list[DbQuan]:
+    def __rerank_similar_answers(self, question : str, similar_ans : list[SignedQuan]) -> list[SignedQuan]:
         if (self.reranker is not None) and similar_ans:
             reranker_passages = [RAG.__format_reranker_passage(item.quan) for item in similar_ans]
             reranker_scores = self.reranker.rerank_documents(question, reranker_passages)
@@ -206,7 +204,7 @@ class RAG:
             return new_similar_ans
         return similar_ans
     
-    def __rerate_similar_answers(self, similar_ans : list[DbQuan]) -> list[DbQuan]:
+    def __rerate_similar_answers(self, similar_ans : list[SignedQuan]) -> list[SignedQuan]:
         if similar_ans:
             for ans in similar_ans:
                 ans.score = self.__calc_score_with_rating(ans.score, ans.quan.rating, ans.quan.rating_updated)
@@ -236,14 +234,14 @@ class RAG:
             case QuestionIntents.FOLLOWUP:
                 return self.__answer_full_search(result, actual_history)
             case QuestionIntents.REGENERATE:
-                similar_ans = self.db.search_by_ids(session.prev_ids)
+                similar_ans = self.quan_dao.search_by_ids(session.prev_ids)
                 return self.__make_chat_reply(result, actual_history, similar_ans)
     
     def wipe(self):
         """
         Метод, который очищает векторную базу данных.
         """
-        self.db.wipe()
+        self.quan_dao.wipe()
 
     def __parse_gitlab(self, loader : BaseGitlabLoader, options : RAGGitlabLoadingOptions):
         try:
@@ -264,9 +262,8 @@ class RAG:
                         else self.config.compression_threshold
                     )
                     print(f"Осталось {len(quans)} вопросов-ответов")
-                quans = np.array(quans)
                 print("Занесение данных в Qdrant")
-                self.db.add_data(vecs, quans) # pyright: ignore[reportArgumentType]
+                self.quan_dao.add_data(vecs, quans) # pyright: ignore[reportArgumentType]
         except GitlabLoaderException as e:
             raise ServiceFailedDependencyException(e.message)
 
@@ -295,8 +292,8 @@ class RAG:
         n_question - количество вопросов, которые мы хотим изменить, тип int.
         """
         input_ids = self.encoder.encode_query(question)
-        similar_results = self.db.search_data(input_ids, n_question, self.config.update_quans_threshold) # pyright: ignore[reportArgumentType]
-        self.db.remove_by_ids([i.id for i in similar_results])
+        similar_results = self.quan_dao.search_data(input_ids, n_question, self.config.update_quans_threshold) # pyright: ignore[reportArgumentType]
+        self.quan_dao.remove_by_ids([i.id for i in similar_results])
 
         new_questions : list[str] = []
         new_answers : list[str] = []
@@ -323,9 +320,9 @@ class RAG:
         question - вопрос, ответ которго надо изменить
         answer - новый ответ на вопрос
         """
-        point = self.db.search_by_question(question)
+        point = self.quan_dao.search_by_question(question)
         if point:
-            self.db.remove_by_ids([point.id])
+            self.quan_dao.remove_by_ids([point.id])
             self.add_answers([question], [answer])
         else:
             print("Such question was not found in the database.")
@@ -335,7 +332,7 @@ class RAG:
         if not is_positive:
             bonus = -bonus
             degradation = -degradation
-        quans = self.db.search_by_ids(ids)
+        quans = self.quan_dao.search_by_ids(ids)
         for dbquan in quans:
             quan = dbquan.quan
             quan.rating = quan.rating + bonus
@@ -344,7 +341,7 @@ class RAG:
             if quan.rating < self.config.min_rating:
                 quan.rating = self.config.min_rating
             quan.rating_updated = datetime.date.today()
-            self.db.update_answer(dbquan.id, quan)
+            self.quan_dao.update_answer(dbquan.id, quan)
 
             #Защита от переполнения.
             #Если бонус сохраняет знак, то произведение положительное.
@@ -364,7 +361,7 @@ class RAG:
         )
     
     def __regenerate_with_shift(self, prev_result : DialogQuan, history : list[DialogQuan], prev_ids : list[str]) -> RAGChatReply:
-        db_quans = self.db.search_by_ids(prev_ids)
+        db_quans = self.quan_dao.search_by_ids(prev_ids)
         db_quans = db_quans[1:] + db_quans[:1]
         return self.__make_chat_reply(prev_result, history, db_quans)
     

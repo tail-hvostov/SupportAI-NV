@@ -1,3 +1,5 @@
+from dao.quan.base_quan_dao import BaseQuanDAO
+from dao.quan.qdrant_quan_dao import QdrantQuanDAO
 from rag.rag import RAG
 from llm.llm_factory import (
     create_encoder,
@@ -7,7 +9,6 @@ from llm.llm_factory import (
     create_reranker,
     BaseReranker
 )
-from vector_api.db_client import DatabaseClient
 from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 from config import settings
@@ -41,5 +42,5 @@ for item in config.init_order:
             encoder = create_encoder()
         
 
-db : DatabaseClient = DatabaseClient(encoder.get_embedding_size())
-rag = RAG(generator, encoder, reranker, db)
+quan_dao : BaseQuanDAO = QdrantQuanDAO(encoder.get_embedding_size())
+rag = RAG(generator, encoder, reranker, quan_dao)

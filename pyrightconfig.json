@@ -23,5 +23,6 @@
     "reportAssignmentType": "error",
     "reportInvalidTypeVarUse": "warning",
     "reportArgumentType": "error",
-    "reportInvalidTypeForm": "error"
+    "reportInvalidTypeForm": "error",
+    "reportMissingImports": "error"
 }

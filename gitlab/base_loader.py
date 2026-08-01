@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
+from dao.quan.structs import Quan
 from gitlab.issue_trial.issue_trial import IssueTrialOptions # type: ignore
-from structs.quan import Quan
 from gitlab.issue_trial.constants import (
     QUAN_ANSWER,
     QUAN_QUESTION,

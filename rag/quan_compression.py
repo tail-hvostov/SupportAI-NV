@@ -1,7 +1,7 @@
 import numpy as np
 from sklearn.cluster import DBSCAN
 from sklearn.metrics.pairwise import cosine_similarity
-from structs.quan import Quan
+from dao.quan.structs import Quan
 
 def compress_quans(vecs: np.ndarray, quans: list[Quan], threshold: float) -> tuple[np.ndarray, list[Quan]]:
     """

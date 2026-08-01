@@ -4,23 +4,17 @@ import numpy as np
 import uuid
 from config import settings
 from pydantic import BaseModel
-from structs.quan import Quan
-from structs.db_quan import DbQuan
+from dao.quan.base_quan_dao import BaseQuanDAO
+from dao.quan.structs import SignedQuan, Quan
 from dataclasses import asdict
 from datetime import date
 
-class DatabaseClientConfig(BaseModel):
+class QdrantQuanDAOConfig(BaseModel):
     host : str = "localhost"
     port : int = 6333
     collection : str
 
-def create_quan_from_payload(payload : dict) -> Quan:
-    result = Quan(**payload)
-    #Из БД прилетает как строка.
-    result.rating_updated = date.fromisoformat(result.rating_updated) # pyright: ignore[reportArgumentType]
-    return result
-
-class DatabaseClient:
+class QdrantQuanDAO(BaseQuanDAO):
     client : QdrantClient
     embed_size : int
     collection_name : str
@@ -33,7 +27,7 @@ class DatabaseClient:
         Класс векторной базы данных (Qdrant)
         Размер векторов embed_size токенов, метрика для нахождения схожих векторов - косинусное сходство.
         """
-        config = DatabaseClientConfig.model_validate(settings.get("qdrant") or {})
+        config = QdrantQuanDAOConfig.model_validate(settings.get("qdrant") or {})
 
         self.collection_name = config.collection
         self.client = QdrantClient(host=config.host, port=config.port)
@@ -49,14 +43,15 @@ class DatabaseClient:
                 field_name=self.QUESTION_FIELD,
                 field_schema=models.PayloadSchemaType.KEYWORD
             )
-        
 
-    def add_data(self, vectors: np.ndarray, quans: np.ndarray):
-        """
-        Метод добавления вопрос-ответа в Qdrant.
-        vectors - векторы в формате массива numpy
-        quans - вопросы-ответы в формате массива numpy
-        """
+    @staticmethod
+    def __create_quan_from_payload(payload : dict) -> Quan:
+        result = Quan(**payload)
+        #Из БД прилетает как строка.
+        result.rating_updated = date.fromisoformat(result.rating_updated) # pyright: ignore[reportArgumentType]
+        return result
+
+    def add_data(self, vectors: np.ndarray, quans: list[Quan]):
         total = len(vectors)
         
         for start in range(0, total, self.BATCH_SIZE):
@@ -82,15 +77,7 @@ class DatabaseClient:
                 points=points,
             )
 
-    def search_data(self, query_vector: list, limit: int, threshold: float, min_rating: float | None = None) -> list[DbQuan]:
-        """
-        Метод поиска похожих вопросов в Qdrant (в пространстве на основе косинусного сходства)
-        query_vector - вектор вопроса в формате массива numpy
-        limit - топ вопросов по поиску (ближе всего лежат к задаваемому вопросу)
-        threshold - порог, по которому идет поиск, выше определенного значения
-
-        Возвращает вызов метода по поиску схожих векторов (вопросов)
-        """
+    def search_data(self, query_vector: list, limit: int, threshold: float, min_rating: float | None = None) -> list[SignedQuan]:
         if min_rating is None:
             query_filter = None
         else:
@@ -109,37 +96,22 @@ class DatabaseClient:
             score_threshold=threshold,
             query_filter=query_filter
         )
-        return [DbQuan(i.id, create_quan_from_payload(i.payload), i.score) for i in result.points] # pyright: ignore[reportArgumentType]
+        return [SignedQuan(i.id, QdrantQuanDAO.__create_quan_from_payload(i.payload), i.score) for i in result.points] # pyright: ignore[reportArgumentType]
     
     def wipe(self):
-        """
-        Метод очистки векторной базы данных (Qdrant).
-        """
         self.client.recreate_collection(
             collection_name=self.collection_name,
             vectors_config=VectorParams(size=self.embed_size, distance=Distance.COSINE), # размер вектора embed_size, метрика для определения схожести косинусная
         )
 
     def update_answer(self, point_id: str, quan : Quan):
-        """
-        Обновляет вопрос-ответ в базе данных.
-        point_id - id вопрос-ответа в Qdrant
-        old_question - старый вопрос
-        new_answer - новый ответ на старый вопрос
-        """
         self.client.set_payload(
             collection_name=self.collection_name,
             payload=asdict(quan),
             points=[point_id]
         )
 
-    def search_by_question(self, question : str) -> DbQuan | None:
-        """
-        Выполняет поиск вектора по полю question.
-        Ищет полное соответствие.
-
-        Возвращает DbQuan или None.
-        """
+    def search_by_question(self, question : str) -> SignedQuan | None:
         results = self.client.scroll(
             collection_name=self.collection_name,
             scroll_filter=models.Filter(
@@ -154,18 +126,18 @@ class DatabaseClient:
         )
         points = results[0]
         if points:
-            return DbQuan(points[0].id, create_quan_from_payload(points[0].payload), 1) # pyright: ignore[reportArgumentType]
+            return SignedQuan(points[0].id, QdrantQuanDAO.__create_quan_from_payload(points[0].payload), 1) # pyright: ignore[reportArgumentType]
         else:
             return None
 
-    def search_by_ids(self, ids : list[str]) -> list[DbQuan]:
+    def search_by_ids(self, ids : list[str]) -> list[SignedQuan]:
         results = self.client.retrieve(
             collection_name=self.collection_name,
             ids=ids,
             with_payload=True,
             with_vectors=False
         )
-        return [DbQuan(i.id, create_quan_from_payload(i.payload), 0) for i in results] # pyright: ignore[reportArgumentType]
+        return [SignedQuan(i.id, QdrantQuanDAO.__create_quan_from_payload(i.payload), 0) for i in results] # pyright: ignore[reportArgumentType]
 
     def remove_by_ids(self, ids : list[str]):
         self.client.delete(
