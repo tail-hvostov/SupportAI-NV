@@ -4,19 +4,19 @@ llm_factory:
   reranker_type: "qwen3"
 
 e5_base_encoder:
-  model_path: "local_models/multilingual-e5-base" #Можно пропустить, чтобы качалось из интернета. В теории, реализация и e5-small переварит
+  model_path: "../local_models/multilingual-e5-base" #Можно пропустить, чтобы качалось из интернета. В теории, реализация и e5-small переварит
   batch_device: ["cpu"] #Бесполезно по сути, если заполнение бд не выделять в отдельный проект
   device: "cpu"
   main_gpu: 1 #Имеет смысл только для cuda
   batch_chunk_size: 200 #Бесполезно по сути, если заполнение бд не выделять в отдельный проект
 
 qwen3_reranker:
-  model_path: "local_models/Qwen3-Reranker-0.6B" #Можно пропустить, чтобы качалось из интернета
+  model_path: "../local_models/Qwen3-Reranker-0.6B" #Можно пропустить, чтобы качалось из интернета
   device: "mps"
   main_gpu: 0 #Имеет смысл только для cuda
 
 tlite_generator:
-  model_path: "local_models/T-lite-it-2.1-Q4_K_M.gguf"
+  model_path: "../local_models/T-lite-it-2.1-Q4_K_M.gguf"
   n_gpu_layers: -1 #Загрузка слоев для gpu (-1 это все слои)
   n_ctx: 4096 #Длина контекста (количество токенов). 0 - стандартное значение для модели
   temperature: 0.1
