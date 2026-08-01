@@ -1,5 +1,4 @@
 from llm.generators.base_generator import BaseGenerator, BaseGeneratorConfig
-import torch
 from llama_cpp import Llama
 from config import settings
 
@@ -63,14 +62,3 @@ class TLiteGenerator(BaseGenerator):
     def add_stop_words_collection(self, key : str, stop_words : list[str]):
         stop_words += self.STANDARD_STOP_WORDS
         self.stop_words_collections[key] = stop_words
-    
-    #Решил оставить пока
-    def pure_generate(self, input_ids: torch.Tensor, **kwargs): 
-        
-        """
-        !!!пока не используется 
-        Метод генерирования нового текста на основе запроса (собственная генерация нейросети без дополнительной информации с Qdrant).
-        Возвращает результат запроса.
-        """
-        
-        return self.llm.generate(input_ids, **kwargs)

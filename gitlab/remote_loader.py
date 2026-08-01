@@ -1,4 +1,5 @@
 import asyncio
+from typing import Any, Coroutine
 import aiohttp
 from gitlab.issue_trial.issue_trial import (
     IssueTrial,
@@ -45,7 +46,7 @@ class RemoteGitlabLoader(BaseGitlabLoader):
         self.issue_counter = 0
         self.options = options
 
-    async def __purify_issue_async(self, trial : IssueTrial, task : asyncio.Task[dict]) -> list | None:
+    async def __purify_issue_async(self, trial : IssueTrial, task : Coroutine[Any, Any, dict | None]) -> list | None:
         record = await task
         if record is None:
             result = None

@@ -16,7 +16,8 @@ class DatabaseClientConfig(BaseModel):
 
 def create_quan_from_payload(payload : dict) -> Quan:
     result = Quan(**payload)
-    result.rating_updated = date.fromisoformat(result.rating_updated)
+    #Из БД прилетает как строка.
+    result.rating_updated = date.fromisoformat(result.rating_updated) # pyright: ignore[reportArgumentType]
     return result
 
 class DatabaseClient:
@@ -35,7 +36,7 @@ class DatabaseClient:
         config = DatabaseClientConfig.model_validate(settings.get("qdrant") or {})
 
         self.collection_name = config.collection
-        self.client = QdrantClient(host=config.host, port=config.port, timeout = 3600.0)
+        self.client = QdrantClient(host=config.host, port=config.port)
         self.embed_size = embed_size
         if not self.client.collection_exists(self.collection_name):
             self.client.create_collection(
@@ -108,7 +109,7 @@ class DatabaseClient:
             score_threshold=threshold,
             query_filter=query_filter
         )
-        return [DbQuan(i.id, create_quan_from_payload(i.payload), i.score) for i in result.points]
+        return [DbQuan(i.id, create_quan_from_payload(i.payload), i.score) for i in result.points] # pyright: ignore[reportArgumentType]
     
     def wipe(self):
         """
@@ -153,7 +154,7 @@ class DatabaseClient:
         )
         points = results[0]
         if points:
-            return DbQuan(points[0].id, create_quan_from_payload(points[0].payload), 1)
+            return DbQuan(points[0].id, create_quan_from_payload(points[0].payload), 1) # pyright: ignore[reportArgumentType]
         else:
             return None
 
@@ -164,11 +165,11 @@ class DatabaseClient:
             with_payload=True,
             with_vectors=False
         )
-        return [DbQuan(i.id, create_quan_from_payload(i.payload), 0) for i in results]
+        return [DbQuan(i.id, create_quan_from_payload(i.payload), 0) for i in results] # pyright: ignore[reportArgumentType]
 
     def remove_by_ids(self, ids : list[str]):
         self.client.delete(
             collection_name=self.collection_name,
-            points_selector=models.PointIdsList(points=ids),
+            points_selector=models.PointIdsList(points=ids), # pyright: ignore[reportArgumentType]
             wait=True
         )

@@ -51,7 +51,7 @@ class E5BaseEncoder(BaseEncoder):
             embedding = self.encoder.encode_query(
                 inp,
                 normalize_embeddings=True,
-                device=self.batch_device,
+                device=self.batch_device, # pyright: ignore[reportArgumentType]
                 chunk_size=self.batch_chunk_size,
                 prompt_name='query'
             )
@@ -69,7 +69,7 @@ class E5BaseEncoder(BaseEncoder):
             embedding = self.encoder.encode_document(
                 inp, 
                 normalize_embeddings=True,
-                device=self.batch_device,
+                device=self.batch_device, # pyright: ignore[reportArgumentType]
                 chunk_size=self.batch_chunk_size,
                 prompt_name='passage'
             )
