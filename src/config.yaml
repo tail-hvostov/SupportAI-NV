@@ -85,6 +85,10 @@ rag:
       Ответь строго в формате:
       INTENT: SEARCH|FOLLOWUP|REGENERATE
       QUERY: <переписанный запрос>
+  request_split:
+    system_prompt: >
+      XXXXXX
+      XXXXXX
 
 service_provider:
   #Смотреть gtx1080ti.txt

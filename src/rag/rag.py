@@ -1,6 +1,7 @@
 from copy import deepcopy
 from enum import Enum
 from dao.quan.base_quan_dao import BaseQuanDAO
+from rag.request_splitter import RequestSplitter, RequestSplitterConfig
 from rag.intent_resolver import IntentResolver, IntentResolverConfig
 from dao.quan.structs import SignedQuan, Quan
 from structs.dialog_quan import DialogQuan
@@ -50,6 +51,7 @@ class RAGConfig(BaseModel):
     update_quans_threshold : float
     system_prompt : str
     intents : IntentResolverConfig
+    request_split : RequestSplitterConfig
     manual_rating : float
     llm_rating : float
     rating_importance : float
@@ -92,6 +94,7 @@ class RAG:
     sys_prompt : str
     config : RAGConfig
     intent_resolver : IntentResolver
+    request_splitter : RequestSplitter
 
     LEGACY_STOP_WORDS = "legacy"
 
@@ -107,6 +110,7 @@ class RAG:
         self.quan_dao = quan_dao
         self.sys_prompt = self.config.system_prompt.strip()
         self.intent_resolver = IntentResolver(generator, self.config.intents)
+        self.request_splitter = RequestSplitter(generator, self.config.request_split)
 
         generator.add_stop_words_collection(self.LEGACY_STOP_WORDS, ["Вопрос пользователя:", "Конец ответа", "Пример"])
 

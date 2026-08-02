@@ -24,7 +24,7 @@ class QdrantQuanDAO(BaseQuanDAO):
 
     def __init__(self, embed_size : int):
         """
-        Класс векторной базы данных (Qdrant)
+        DAO для вопросов-ответов, использующий Qdrant.
         Размер векторов embed_size токенов, метрика для нахождения схожих векторов - косинусное сходство.
         """
         config = QdrantQuanDAOConfig.model_validate(settings.get("qdrant") or {})
