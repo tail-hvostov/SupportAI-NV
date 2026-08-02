@@ -2,22 +2,22 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python: Запуск main.py",
+            "name": "Python: Запуск main",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/src/main.py",
+            "module": "support_ai.main",
             "console": "integratedTerminal",
-            "justMyCode": false,
-            "cwd": "${workspaceFolder}/src",
+            "justMyCode": true,
+            "cwd": "${workspaceFolder}",
             "env": {
                 "PYTHONPATH": "${workspaceFolder}/src"
             }
         },
         {
-            "name": "Python: Запуск issue_trial.py",
+            "name": "Python: Запуск issue_trial",
             "type": "debugpy",
             "request": "launch",
-            "module": "gitlab.issue_trial.issue_trial",
+            "module": "support_ai.gitlab.issue_trial.issue_trial",
             "console": "integratedTerminal",
             "justMyCode": true,
             "cwd": "${workspaceFolder}",
@@ -31,7 +31,7 @@
             "request": "launch",
             "module": "pytest",
             "args": [
-                "${workspaceFolder}/test",
+                "${workspaceFolder}/tests",
                 "-v",
                 "--tb=short"
             ],

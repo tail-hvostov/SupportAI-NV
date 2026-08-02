@@ -1,0 +1,51 @@
+from support_ai.dao.quan.base_quan_dao import BaseQuanDAO
+from support_ai.dao.quan.qdrant_quan_dao import QdrantQuanDAO
+from support_ai.rag.rag import RAG
+from support_ai.llm.llm_factory import (
+    create_encoder,
+    BaseEncoder,
+    create_generator,
+    BaseGenerator,
+    create_reranker,
+    BaseReranker
+)
+from pydantic import BaseModel, Field, field_validator
+from typing import Literal
+from support_ai.config import settings
+
+ALLOWED_TYPES = Literal["generator", "encoder", "reranker"]
+TOTAL_COUNT = 3
+
+class ServiceProviderConfig(BaseModel):
+    init_order : list[ALLOWED_TYPES] = Field(..., min_length=TOTAL_COUNT, max_length=TOTAL_COUNT)
+
+    @field_validator("init_order")
+    @classmethod
+    def check_unique(cls, v: list[str]) -> list[str]:
+        if len(v) != len(set(v)):
+            raise ValueError
+        return v
+
+config = ServiceProviderConfig.model_validate(settings.get("service_provider") or {})
+
+def init_models() -> tuple[BaseGenerator, BaseEncoder, BaseReranker | None]:
+    """
+    Инициализация моделей
+    """
+    for item in config.init_order:
+        match item:
+            case "generator":
+                generator = create_generator()
+            case "reranker":
+                reranker = create_reranker()
+            case "encoder":
+                encoder = create_encoder()
+    return (generator, encoder, reranker)
+
+def init_dao(encoder : BaseEncoder) -> BaseQuanDAO:
+    return QdrantQuanDAO(encoder.get_embedding_size())
+
+def init_rag() -> RAG:
+    generator, encoder, reranker = init_models()
+    quan_dao = init_dao(encoder)
+    return RAG(generator, encoder, reranker, quan_dao)
