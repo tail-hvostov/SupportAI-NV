@@ -1,6 +1,5 @@
 from flask import Blueprint, request, jsonify, render_template
 from threading import Lock
-from web.service_provider import rag
 from web.schemas import (
     ChatBody,
     AddBody,
@@ -21,7 +20,9 @@ import os
 from web.constants import UPLOADS_FOLDER
 from pathlib import Path
 from spectree import Response, SpecTree
+import web.service_provider
 
+rag = web.service_provider.init_rag()
 api_bp = Blueprint('api', __name__)
 #Реализацию потокобезопасности завещаю следующему практиканту
 lock = Lock()

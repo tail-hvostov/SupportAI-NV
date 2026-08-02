@@ -28,19 +28,24 @@ class ServiceProviderConfig(BaseModel):
 
 config = ServiceProviderConfig.model_validate(settings.get("service_provider") or {})
 
-generator : BaseGenerator
-encoder : BaseEncoder
-reranker : BaseReranker | None
+def init_models() -> tuple[BaseGenerator, BaseEncoder, BaseReranker | None]:
+    """
+    Инициализация моделей
+    """
+    for item in config.init_order:
+        match item:
+            case "generator":
+                generator = create_generator()
+            case "reranker":
+                reranker = create_reranker()
+            case "encoder":
+                encoder = create_encoder()
+    return (generator, encoder, reranker)
 
-for item in config.init_order:
-    match item:
-        case "generator":
-            generator = create_generator()
-        case "reranker":
-            reranker = create_reranker()
-        case "encoder":
-            encoder = create_encoder()
-        
+def init_dao(encoder : BaseEncoder) -> BaseQuanDAO:
+    return QdrantQuanDAO(encoder.get_embedding_size())
 
-quan_dao : BaseQuanDAO = QdrantQuanDAO(encoder.get_embedding_size())
-rag = RAG(generator, encoder, reranker, quan_dao)
+def init_rag() -> RAG:
+    generator, encoder, reranker = init_models()
+    quan_dao = init_dao(encoder)
+    return RAG(generator, encoder, reranker, quan_dao)
