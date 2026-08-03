@@ -57,7 +57,7 @@ class QdrantQuanDAO(BaseQuanDAO):
     @staticmethod
     def __create_quan_from_payload(payload : dict) -> Quan:
         result = Quan(**payload)
-        if result.rating_updated is str:
+        if isinstance(result.rating_updated, str):
             result.rating_updated = date.fromisoformat(result.rating_updated)
         return result
 
