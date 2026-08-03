@@ -13,5 +13,5 @@ def request_splitter_with_dao(rag_config, loaded_llms, mocker) -> tuple[RequestS
     generator = loaded_llms[0]
     mock_dialog_dao = mocker.MagicMock(spec=BaseDialogDAO)
     mock_dialog_dao.get_messages.return_value = []
-    splitter = RequestSplitter(generator, rag_config.request_split, mock_dialog_dao)
+    splitter = RequestSplitter(generator, mock_dialog_dao, rag_config.request_split)
     return splitter, mock_dialog_dao

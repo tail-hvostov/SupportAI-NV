@@ -34,11 +34,12 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
         (
             """
             Добрый день. Возникла ещё такая проблема: когда я пытался войти в ИИС, сайт писал, что пароль неверный.
-            Здравствуйте. Я разобрался с той проблемой с интернетом. Я неправильно вводил логин
+            Здравствуйте. Я разобрался с той проблемой с интернетом. Я неправильно вводил пароль
             """,
             0,
             [
-                DialogMessage("Здравствуйте, не получается войти в eduroam. Я использую логин (номер студенческого билета) и пароль от ИИС. Помогите!", DialogMessageOrigin.USER)
+                DialogMessage("Здравствуйте, не получается войти в eduroam. Я использую логин (номер студенческого билета в виде эл. почты) и пароль от ИИС. Помогите!", DialogMessageOrigin.USER),
+                DialogMessage("Добрый день. Проверьте корректность данных, которые вы ввели.", DialogMessageOrigin.SUPPORT)
             ]
         ),
         (
@@ -78,5 +79,5 @@ def test_split_count(request_splitter_with_dao, prompt, count, history):
     request_splitter = request_splitter_with_dao[0]
     dialog_dao = request_splitter_with_dao[1]
     dialog_dao.get_messages.return_value = history
-    split_result = request_splitter.split_request(prompt)
+    split_result = request_splitter.split_request(0, prompt)
     assert len(split_result) == count, f"Invalid split result length. Actual: {len(split_result)}. Expected: {count}."
