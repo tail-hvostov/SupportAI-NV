@@ -103,7 +103,7 @@ class RAG:
         self.quan_dao = quan_dao
         self.sys_prompt = self.config.system_prompt.strip()
         self.intent_resolver = IntentResolver(generator, self.config.intents)
-        self.request_splitter = RequestSplitter(generator, self.config.request_split)
+        #self.request_splitter = RequestSplitter(generator, self.config.request_split)
 
         generator.add_stop_words_collection(self.LEGACY_STOP_WORDS, ["Вопрос пользователя:", "Конец ответа", "Пример"])
 
