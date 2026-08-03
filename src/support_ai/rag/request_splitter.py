@@ -5,6 +5,7 @@ from support_ai.llm.generators.base_generator import BaseGenerator
 @dataclass
 class RequestSplitterConfig:
     system_prompt : str
+    prev_count : int
 
 class RequestSplitter:
     generator : BaseGenerator

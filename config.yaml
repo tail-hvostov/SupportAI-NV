@@ -86,6 +86,7 @@ rag:
       INTENT: SEARCH|FOLLOWUP|REGENERATE
       QUERY: <переписанный запрос>
   request_split:
+    prev_count: 3
     system_prompt: >
       XXXXXX
       XXXXXX
