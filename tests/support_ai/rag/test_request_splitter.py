@@ -76,7 +76,7 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
         ),
         (
             """
-            Спасибо. Подключиться к eduroam наконец получилось. Но я так и не разобралась с ИИС.
+            Спасибо. Подключиться к eduroam наконец получилось. Но я так и не разобралась с ЛМС.
             """,
             1,
             [
