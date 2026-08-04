@@ -63,6 +63,27 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
             """,
             2,
             []
+        ),
+        (
+            """
+            Извините, я не поняла, что надо сделать.
+            """,
+            1,
+            [
+                DialogMessage("Здравствуйте. Не могу подключиться к сети eduroam. Ввожу логин (номер студенческого) и пароль от ИИС, но оно не пускает. Что делать?", DialogMessageOrigin.USER),
+                DialogMessage("Здравствуйте. Добавьте к номеру студенческого @bsuir.by.", DialogMessageOrigin.SUPPORT)
+            ]
+        ),
+        (
+            """
+            Спасибо. Подключиться к eduroam наконец получилось. Но я так и не разобралась с ИИС.
+            """,
+            1,
+            [
+                DialogMessage("Логин от eduroam - номер вашего студенческого билета с @bsuir.by, пароль как в ИИС.", DialogMessageOrigin.SUPPORT),
+                DialogMessage("Я не поняла, что значит \"логин - номер вашего студенческого билета с @bsuir.by\"?", DialogMessageOrigin.USER),
+                DialogMessage("Вводите логин в формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер вашего студенческого билета.", DialogMessageOrigin.SUPPORT)
+            ]
         )
     ],
     ids=[
@@ -72,7 +93,9 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
         "Cancelled question",
         "Fake cancellation",
         "Multiple questions",
-        "Long compound request"
+        "Long compound request",
+        "Direct clarify request",
+        "Indirect clarify request"
     ]
 )
 def test_split_count(request_splitter_with_dao, prompt, count, history):
