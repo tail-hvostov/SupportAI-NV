@@ -4,6 +4,7 @@ from pydantic.dataclasses import dataclass
 from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
 from support_ai.dao.dialog.structs import DialogMessageOrigin
 from support_ai.llm.generators.base_generator import BaseGenerator
+import re
 
 @dataclass
 class RequestSplitterConfig:
@@ -19,6 +20,7 @@ class RequestSplitter:
     generator : BaseGenerator
     config : RequestSplitterConfig
     dialog_dao : BaseDialogDAO
+    json_output_pattern : re.Pattern
 
     def __init__(self, generator : BaseGenerator, dialog_dao : BaseDialogDAO, config : RequestSplitterConfig):
         """
@@ -27,6 +29,12 @@ class RequestSplitter:
         self.generator = generator
         self.config = config
         self.dialog_dao = dialog_dao
+
+        RECORD_REGEXPR = r"(\{[^\{\}]+\})"
+        AFTER_RECORD_REGEXPR = r"(\s*,\s*)"
+        RECORD_SEQUENCE_REGEXPR = rf"({RECORD_REGEXPR}({AFTER_RECORD_REGEXPR}{RECORD_REGEXPR})*)"
+        JSON_OUTPUT_REGEXPR = rf"\[\s*{RECORD_SEQUENCE_REGEXPR}?\s*\]"
+        self.json_output_pattern = re.compile(JSON_OUTPUT_REGEXPR)
 
     @staticmethod
     def __clear_incoming_requests(incoming_requests : list[str]) -> list[str]:
@@ -58,17 +66,11 @@ class RequestSplitter:
         result += "\nПОДЗАПРОСЫ:\n"
         return result
 
-    @staticmethod
-    def __extract_json_output(response : str) -> str:
-        json_output = response
-        index = response.rfind("ОБЪЯСНЕНИЯ:")
-        if index != -1:
-            json_output = json_output[:index]
-        index = json_output.find("ПОДЗАПРОСЫ:")
-        if index != -1:
-            json_output = json_output[index + len("ПОДЗАПРОСЫ:"):]
-        json_output = json_output.strip()
-        return json_output
+    def __extract_json_output(self, response : str) -> str | None:
+        result = self.json_output_pattern.search(response)
+        if result is not None:
+            return result.group()
+        return None
 
     def split_request(self, dialog_id : int, incoming_requests : list[str]) -> list[RequestSplitSample]:
         incoming_requests = RequestSplitter.__clear_incoming_requests(incoming_requests)
@@ -78,20 +80,23 @@ class RequestSplitter:
         context = self.__make_context(dialog_id)
         question = self.__make_question(incoming_requests)
         response = self.generator.generate_text(self.config.system_prompt, context, question)
-        json_output = RequestSplitter.__extract_json_output(response)
+        json_output = self.__extract_json_output(response)
 
-        sample_adapter = TypeAdapter(RequestSplitSample)
-        try:
-            results = json.loads(json_output)
-            samples = []
-            if isinstance(results, list):
-                for item in results:
-                    try:
-                        sample = sample_adapter.validate_python(item)
-                        samples.append(sample)
-                    except ValidationError:
-                        pass
-        except json.JSONDecodeError:
+        if json_output is not None:
+            sample_adapter = TypeAdapter(RequestSplitSample)
+            try:
+                results = json.loads(json_output)
+                samples = []
+                if isinstance(results, list):
+                    for item in results:
+                        try:
+                            sample = sample_adapter.validate_python(item)
+                            samples.append(sample)
+                        except ValidationError:
+                            pass
+            except json.JSONDecodeError:
+                samples = []
+        else:
             samples = []
 
         return samples
