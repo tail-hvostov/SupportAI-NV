@@ -84,6 +84,16 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
                 DialogMessage("Я не поняла, что значит \"логин - номер вашего студенческого билета с @bsuir.by\"?", DialogMessageOrigin.USER),
                 DialogMessage("Вводите логин в формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер вашего студенческого билета.", DialogMessageOrigin.SUPPORT)
             ]
+        ),
+        (
+            """
+            Здравствуйте. Я пытаюсь восстановить пароль, но код подтверждения не приходит.
+            """,
+            1,
+            [
+                DialogMessage("Здравствуйте. Я не могу войти в СЭО. Я проверил свои учётные данные, и они правильные. Что делать?", DialogMessageOrigin.USER),
+                DialogMessage("Воспользуйтесь функцией сброса пароля.", DialogMessageOrigin.SUPPORT)
+            ]
         )
     ],
     ids=[
@@ -95,7 +105,8 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
         "Multiple questions",
         "Long compound request",
         "Direct clarify request",
-        "Indirect clarify request"
+        "Indirect clarify request",
+        "Followup request"
     ]
 )
 def test_split_count(request_splitter_with_dao, prompt, count, history):
