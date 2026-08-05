@@ -1,3 +1,4 @@
+from dataclasses import field
 import json
 from pydantic import TypeAdapter, ValidationError
 from pydantic.dataclasses import dataclass
@@ -10,6 +11,8 @@ import re
 class RequestSplitterConfig:
     system_prompt : str
     prev_count : int
+    stop_words : list[str] = field(default_factory=list)
+    stop_words_enabled : bool = True
 
 @dataclass
 class RequestSplitSample:
@@ -21,6 +24,7 @@ class RequestSplitter:
     config : RequestSplitterConfig
     dialog_dao : BaseDialogDAO
     json_output_pattern : re.Pattern
+    stop_words_collection : int
 
     def __init__(self, generator : BaseGenerator, dialog_dao : BaseDialogDAO, config : RequestSplitterConfig):
         """
@@ -35,6 +39,11 @@ class RequestSplitter:
         RECORD_SEQUENCE_REGEXPR = rf"({RECORD_REGEXPR}({AFTER_RECORD_REGEXPR}{RECORD_REGEXPR})*)"
         JSON_OUTPUT_REGEXPR = rf"\[\s*{RECORD_SEQUENCE_REGEXPR}?\s*\]"
         self.json_output_pattern = re.compile(JSON_OUTPUT_REGEXPR)
+
+        if config.stop_words_enabled:
+            self.stop_words_collection = generator.add_stop_words_collection(config.stop_words)
+        else:
+            self.stop_words_collection = 0
 
     @staticmethod
     def __clear_incoming_requests(incoming_requests : list[str]) -> list[str]:
@@ -79,7 +88,7 @@ class RequestSplitter:
         
         context = self.__make_context(dialog_id)
         question = self.__make_question(incoming_requests)
-        response = self.generator.generate_text(self.config.system_prompt, context, question)
+        response = self.generator.generate_text(self.config.system_prompt, context, question, self.stop_words_collection)
         json_output = self.__extract_json_output(response)
 
         if json_output is not None:

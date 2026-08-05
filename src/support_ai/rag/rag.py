@@ -88,8 +88,7 @@ class RAG:
     config : RAGConfig
     intent_resolver : IntentResolver
     request_splitter : RequestSplitter
-
-    LEGACY_STOP_WORDS = "legacy"
+    stop_words_collection : int
 
     def __init__(self, generator : BaseGenerator, encoder : BaseEncoder,
                  reranker : BaseReranker | None, quan_dao : BaseQuanDAO):
@@ -105,7 +104,7 @@ class RAG:
         self.intent_resolver = IntentResolver(generator, self.config.intents)
         #self.request_splitter = RequestSplitter(generator, self.config.request_split)
 
-        generator.add_stop_words_collection(self.LEGACY_STOP_WORDS, ["Вопрос пользователя:", "Конец ответа", "Пример"])
+        self.stop_words_collection = generator.add_stop_words_collection(["Вопрос пользователя:", "Конец ответа", "Пример"])
 
     @staticmethod
     def extract_config() -> RAGConfig:
@@ -180,7 +179,7 @@ class RAG:
             print(ans, end="\n\n")
 
         context = get_context(similar_quans, history)
-        answer = self.generator.generate_text(self.sys_prompt, context, question, self.LEGACY_STOP_WORDS)
+        answer = self.generator.generate_text(self.sys_prompt, context, question, self.stop_words_collection)
         result.answer = answer
         return RAGChatReply(
             result=result,
@@ -308,7 +307,7 @@ class RAG:
                 old_answer
             )
 
-            new_answer = self.generator.generate_text(self.sys_prompt, context, question, self.LEGACY_STOP_WORDS)
+            new_answer = self.generator.generate_text(self.sys_prompt, context, question, self.stop_words_collection)
             new_questions.append(old_question)
             new_answers.append(new_answer)
         

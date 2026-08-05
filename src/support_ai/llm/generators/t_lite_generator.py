@@ -13,7 +13,7 @@ class TLiteGenerator(BaseGenerator):
     llm : Llama
     temperature : float
     max_tokens : int
-    stop_words_collections : dict[str, list[str]]
+    stop_words_collections : list[list[str]]
 
     STANDARD_STOP_WORDS : list[str] = ["[INST]", "[/INST]"]
 
@@ -35,9 +35,11 @@ class TLiteGenerator(BaseGenerator):
         )
         self.temperature = config.temperature
         self.max_tokens = config.max_tokens
-        self.stop_words_collections = {}
+        self.stop_words_collections = [self.STANDARD_STOP_WORDS]
 
-    def generate_text(self, system_prompt : str, context : str, question : str, collection_key : str = "") -> str:
+    def generate_text(self, system_prompt : str, context : str, question : str, collection_key : int = 0) -> str:
+        if (collection_key < 0) or (collection_key >= len(self.stop_words_collections)):
+            collection_key = 0
         output = self.llm.create_chat_completion(
             messages=[
                 {
@@ -53,12 +55,13 @@ class TLiteGenerator(BaseGenerator):
                     "content": question
                 },
             ],
-            stop=self.stop_words_collections.get(collection_key, self.STANDARD_STOP_WORDS),
+            stop=self.stop_words_collections[collection_key],
             temperature=self.temperature, 
             max_tokens=self.max_tokens
         )
         return str(output["choices"][0]["message"]["content"])
     
-    def add_stop_words_collection(self, key : str, stop_words : list[str]):
+    def add_stop_words_collection(self, stop_words : list[str]) -> int:
         stop_words += self.STANDARD_STOP_WORDS
-        self.stop_words_collections[key] = stop_words
+        self.stop_words_collections.append(stop_words)
+        return len(self.stop_words_collections) - 1
