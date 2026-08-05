@@ -11,6 +11,9 @@ import re
 class RequestSplitterConfig:
     system_prompt : str
     prev_count : int
+    incoming_prefix : str
+    history_prefix : str
+    output_prefix : str
     stop_words : list[str] = field(default_factory=list)
     stop_words_enabled : bool = True
 
@@ -57,7 +60,7 @@ class RequestSplitter:
     def __make_context(self, dialog_id : int) -> str:
         result = ""
         messages = self.dialog_dao.get_messages(dialog_id, self.config.prev_count)
-        result += "ПРЕДЫДУЩИЕ СООБЩЕНИЯ:\n"
+        result += f"{self.config.history_prefix}\n"
         for message in messages:
             if message.origin == DialogMessageOrigin.USER:
                 msg_line = "П: "
@@ -69,10 +72,10 @@ class RequestSplitter:
         return result
 
     def __make_question(self, incoming_requests : list[str]):
-        result = "НОВЫЕ СООБЩЕНИЯ:\n"
+        result = f"{self.config.incoming_prefix}\n"
         for i in range(len(incoming_requests)):
             result += f"{i + 1}. {incoming_requests[i].strip()}\n"
-        result += "\nПОДЗАПРОСЫ:\n"
+        result += f"\n{self.config.output_prefix}\n"
         return result
 
     def __extract_json_output(self, response : str) -> str | None:
