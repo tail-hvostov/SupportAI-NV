@@ -73,7 +73,7 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
             [False, False]
         ),
         (
-            ["Извините, я не поняла, что надо сделать."],
+            ["Я подключилась к этой системе, но я вообще тут ничего не понимаю."],
             1,
             [
                 DialogMessage("Здравствуйте. Не могу подключиться к сети eduroam. Ввожу логин (номер студенческого) и пароль от ИИС, но оно не пускает. Что делать?", DialogMessageOrigin.USER),
