@@ -42,7 +42,6 @@
                 "PYTHONPATH": "${workspaceFolder}/src"
             }
         },
-        ,
         {
             "name": "Python: Запуск тестов выборщика истории",
             "type": "debugpy",

@@ -23,7 +23,7 @@ class HistorySelector:
 
     @staticmethod
     def __format_history_quan(pair : HistoryBlockPair) -> str:
-        return f"Запрос: {pair.request}\nОтвет: {pair.response}"
+        return f"- {pair.request}\n- {pair.response}"
 
     @staticmethod
     def __cosine_similarity(a : np.ndarray, b : np.ndarray) -> float:

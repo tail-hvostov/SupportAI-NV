@@ -2,9 +2,17 @@ import pytest
 from support_ai.dao.history_block.structs import HistoryBlock, HistoryBlockPair
 
 TOPICS : dict[str, list[str]] = {
-    "printer" : [
+    "printer_one_quan" : [
         "Плохо печатает принтер.",
         "Возможно, закончилась краска. Проверьте уровень чернил."
+    ],
+    "sign_in_one_quan" : [
+        "Не могу войти в ИИС, хотя логин и пароль правильные.",
+        "Воспользуйтесь функцией сброса пароля на странице авторизации."
+    ],
+    "room_key_one_quan" : [
+        "Я не могу найти ключ от аудитории 111-1. На кафедре ключа нет.",
+        "Обратитесь за помощью в аудиторию 212-1."
     ]
 }
 
@@ -31,12 +39,24 @@ BLOCK_KEYS[-1] = "None"
     [
         (
             "Мне нужно заправить картридж",
-            ["printer"],
-            "printer"
+            ["printer_one_quan"],
+            "printer_one_quan"
+        ),
+        (
+            "Мне нужно заправить картридж",
+            ["printer_one_quan", "sign_in_one_quan", "room_key_one_quan"],
+            "printer_one_quan"
+        ),
+        (
+            "Как восстановить утерянный студенческий билет?",
+            ["printer_one_quan", "sign_in_one_quan", "room_key_one_quan"],
+            "None"
         )
     ],
     ids=[
-        "Similar topic"
+        "Similar topic with 1 quan.",
+        "3 one-quan topics where one is similar.",
+        "3 one-quan topics where no one is similar."
     ]
 )
 def test_block_choice(history_selector_with_dao, question, block_keys, expected_choice):
@@ -51,6 +71,9 @@ def test_block_choice(history_selector_with_dao, question, block_keys, expected_
         actual_id = -1
     else:
         actual_id = actual_choice.block_id
-    expected_id = HISTORY_BLOCKS[expected_choice].block_id
+    if expected_choice != "None":
+        expected_id = HISTORY_BLOCKS[expected_choice].block_id
+    else:
+        expected_id = -1
 
     assert expected_id == actual_id, f"Wrong choice. Expected: {BLOCK_KEYS[expected_id]}. Actual: {BLOCK_KEYS[actual_id]}."
