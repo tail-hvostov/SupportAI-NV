@@ -1,0 +1,56 @@
+import pytest
+from support_ai.dao.history_block.structs import HistoryBlock, HistoryBlockPair
+
+TOPICS : dict[str, list[str]] = {
+    "printer" : [
+        "Плохо печатает принтер.",
+        "Возможно, закончилась краска. Проверьте уровень чернил."
+    ]
+}
+
+def __make_history_block(topic : list[str], block_id : int) -> HistoryBlock:
+    pairs = [HistoryBlockPair(topic[j], topic[j + 1], block_id) for j in range(0, len(topic), 2)]
+    block = HistoryBlock(block_id, pairs)
+    return block
+
+HISTORY_BLOCKS : dict[str, HistoryBlock] = {}
+BLOCK_KEYS : dict[int, str] = {}
+
+for key in TOPICS.keys():
+    block = __make_history_block(TOPICS[key], len(HISTORY_BLOCKS))
+    HISTORY_BLOCKS[key] = block
+    BLOCK_KEYS[block.block_id] = key
+BLOCK_KEYS[-1] = "None"
+
+@pytest.mark.parametrize(
+    [
+        "question",
+        "block_keys",
+        "expected_choice"
+    ],
+    [
+        (
+            "Мне нужно заправить картридж",
+            ["printer"],
+            "printer"
+        )
+    ],
+    ids=[
+        "Similar topic"
+    ]
+)
+def test_block_choice(history_selector_with_dao, question, block_keys, expected_choice):
+    blocks = [HISTORY_BLOCKS[key] for key in block_keys]
+    selector = history_selector_with_dao[0]
+    block_dao = history_selector_with_dao[1]
+
+    block_dao.get_history_blocks.return_value = blocks
+    actual_choice = selector.select_block(0, question)
+
+    if actual_choice is None:
+        actual_id = -1
+    else:
+        actual_id = actual_choice.block_id
+    expected_id = HISTORY_BLOCKS[expected_choice].block_id
+
+    assert expected_id == actual_id, f"Wrong choice. Expected: {BLOCK_KEYS[expected_id]}. Actual: {BLOCK_KEYS[actual_id]}."

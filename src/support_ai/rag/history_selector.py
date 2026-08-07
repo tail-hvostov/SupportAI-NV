@@ -6,7 +6,7 @@ from support_ai.llm.encoders.base_encoder import BaseEncoder
 
 @dataclass
 class HistorySelectorConfig:
-    threshold : float = 0.5
+    threshold : float
 
 class HistorySelector:
     config : HistorySelectorConfig

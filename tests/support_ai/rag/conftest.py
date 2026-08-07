@@ -1,5 +1,7 @@
 import pytest
 from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
+from support_ai.dao.history_block.base_history_block_dao import BaseHistoryBlockDAO
+from support_ai.rag.history_selector import HistorySelector
 from support_ai.rag.rag import RAG, RAGConfig
 from support_ai.rag.request_splitter import RequestSplitter
 
@@ -15,3 +17,11 @@ def request_splitter_with_dao(rag_config, loaded_llms, mocker) -> tuple[RequestS
     mock_dialog_dao.get_messages.return_value = []
     splitter = RequestSplitter(generator, mock_dialog_dao, rag_config.request_split)
     return splitter, mock_dialog_dao
+
+@pytest.fixture(scope="function")
+def history_selector_with_dao(rag_config, loaded_llms, mocker) -> tuple[HistorySelector, BaseHistoryBlockDAO]:
+    encoder = loaded_llms[1]
+    mock_block_dao = mocker.MagicMock(spec=BaseHistoryBlockDAO)
+    mock_block_dao.get_history_blocks.return_value = []
+    selector = HistorySelector(encoder, mock_block_dao, rag_config.history_selection)
+    return selector, mock_block_dao
