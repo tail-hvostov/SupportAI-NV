@@ -51,12 +51,18 @@ BLOCK_KEYS[-1] = "None"
             "Как восстановить утерянный студенческий билет?",
             ["printer_one_quan", "sign_in_one_quan", "room_key_one_quan"],
             "None"
+        ),
+        (
+            "Не приходит код подтверждения",
+            ["printer_one_quan", "sign_in_one_quan", "room_key_one_quan"],
+            "sign_in_one_quan"
         )
     ],
     ids=[
         "Similar topic with 1 quan.",
         "3 one-quan topics where one is similar.",
-        "3 one-quan topics where no one is similar."
+        "3 one-quan topics where no one is similar.",
+        "A blurry question and 3 one-quan topics."
     ]
 )
 def test_block_choice(history_selector_with_dao, question, block_keys, expected_choice):
