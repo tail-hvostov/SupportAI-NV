@@ -20,8 +20,9 @@ def request_splitter_with_dao(rag_config, loaded_llms, mocker) -> tuple[RequestS
 
 @pytest.fixture(scope="function")
 def history_selector_with_dao(rag_config, loaded_llms, mocker) -> tuple[HistorySelector, BaseHistoryBlockDAO]:
-    encoder = loaded_llms[1]
+    #encoder = loaded_llms[1]
+    reranker = loaded_llms[2]
     mock_block_dao = mocker.MagicMock(spec=BaseHistoryBlockDAO)
     mock_block_dao.get_history_blocks.return_value = []
-    selector = HistorySelector(encoder, mock_block_dao, rag_config.history_selection)
+    selector = HistorySelector(reranker, mock_block_dao, rag_config.history_selection)
     return selector, mock_block_dao
