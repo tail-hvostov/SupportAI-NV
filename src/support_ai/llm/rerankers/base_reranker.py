@@ -8,7 +8,7 @@ class BaseRerankerConfig(BaseModel):
 class BaseReranker(ABC):
 
     @abstractmethod
-    def rerank_documents(self, question : str, documents : list[str]) -> Iterable[float]:
+    def rerank_documents(self, question : str, documents : list[str], prompt : str | None = None) -> Iterable[float]:
         """
         Метод принимает набор документов после энкодера и переранжирует их.
 
