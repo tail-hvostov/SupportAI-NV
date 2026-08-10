@@ -34,10 +34,11 @@ class Qwen3Reranker(BaseReranker):
             device=device
         )
 
-    def rerank_documents(self, question : str, documents : list[str]) -> Iterable[float]:
+    def rerank_documents(self, question : str, documents : list[str], prompt : str | None = None) -> Iterable[float]:
         pairs = [(question, doc) for doc in documents]
         scores = self.model.predict(
             pairs,
+            prompt=prompt,
             activation_fn=torch.nn.Sigmoid(),
             convert_to_numpy=True
         )
