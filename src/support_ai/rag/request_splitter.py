@@ -59,7 +59,7 @@ class RequestSplitter:
 
     def __make_context(self, dialog_id : int) -> str:
         result = ""
-        messages = self.dialog_dao.get_messages(dialog_id, self.config.prev_count)
+        messages = self.dialog_dao.get_last_messages(dialog_id, self.config.prev_count)
         result += f"{self.config.history_prefix}\n"
         for message in messages:
             if message.origin == DialogMessageOrigin.USER:

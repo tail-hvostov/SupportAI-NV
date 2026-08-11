@@ -136,7 +136,7 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
 def test_split_count(request_splitter_with_dao, prompt, count, history, clarify_flags):
     request_splitter = request_splitter_with_dao[0]
     dialog_dao = request_splitter_with_dao[1]
-    dialog_dao.get_messages.return_value = history
+    dialog_dao.get_last_messages.return_value = history
     split_result = request_splitter.split_request(0, prompt)
     assert len(split_result) == count, f"Invalid split result length. Actual: {len(split_result)}. Expected: {count}."
     actual_clarify_flags = [i.clarify for i in split_result]
