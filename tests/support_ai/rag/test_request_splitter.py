@@ -108,6 +108,14 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
                 DialogMessage("Воспользуйтесь функцией сброса пароля.", DialogMessageOrigin.SUPPORT)
             ],
             [False]
+        ),
+        (
+            ["А можете сделать выгрузку зачисленных студентов за 2024 год?"],
+            1,
+            [
+                DialogMessage("Проверьте корректность введённых учётных данных. Если всё равно не получится войти, воспользуйтесь функцией восстановления пароля на странице авторизации.", DialogMessageOrigin.SUPPORT)
+            ],
+            [False]
         )
     ],
     ids=[
@@ -121,7 +129,8 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
         "Direct clarify request",
         "Indirect clarify request",
         "Followup request",
-        "Request in history"
+        "Request in history",
+        "History starts with support's response"
     ]
 )
 def test_split_count(request_splitter_with_dao, prompt, count, history, clarify_flags):
