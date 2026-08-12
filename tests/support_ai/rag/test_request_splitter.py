@@ -1,6 +1,9 @@
 import pytest
 from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
 
+def __dialog_msg(content : str, origin : DialogMessageOrigin):
+    return DialogMessage(0, 0, content, origin)
+
 @pytest.mark.parametrize(
     [
         "prompt",
@@ -43,8 +46,8 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
             ],
             1,
             [
-                DialogMessage("Здравствуйте, не получается войти в eduroam. Я использую логин (номер студенческого билета в виде эл. почты) и пароль от ИИС. Помогите!", DialogMessageOrigin.USER),
-                DialogMessage("Добрый день. Проверьте корректность данных, которые вы ввели.", DialogMessageOrigin.SUPPORT)
+                __dialog_msg("Здравствуйте, не получается войти в eduroam. Я использую логин (номер студенческого билета в виде эл. почты) и пароль от ИИС. Помогите!", DialogMessageOrigin.USER),
+                __dialog_msg("Добрый день. Проверьте корректность данных, которые вы ввели.", DialogMessageOrigin.SUPPORT)
             ],
             [False]
         ),
@@ -76,8 +79,8 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
             ["Я подключилась к этой системе, но я вообще тут ничего не понимаю."],
             1,
             [
-                DialogMessage("Здравствуйте. Не могу подключиться к сети eduroam. Ввожу логин (номер студенческого) и пароль от ИИС, но оно не пускает. Что делать?", DialogMessageOrigin.USER),
-                DialogMessage("Здравствуйте. Добавьте к номеру студенческого @bsuir.by.", DialogMessageOrigin.SUPPORT)
+                __dialog_msg("Здравствуйте. Не могу подключиться к сети eduroam. Ввожу логин (номер студенческого) и пароль от ИИС, но оно не пускает. Что делать?", DialogMessageOrigin.USER),
+                __dialog_msg("Здравствуйте. Добавьте к номеру студенческого @bsuir.by.", DialogMessageOrigin.SUPPORT)
             ],
             [True]
         ),
@@ -85,9 +88,9 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
             ["Спасибо. Подключиться к eduroam наконец получилось. Но я так и не разобралась с ЛМС."],
             1,
             [
-                DialogMessage("Логин от eduroam - номер вашего студенческого билета с @bsuir.by, пароль как в ИИС.", DialogMessageOrigin.SUPPORT),
-                DialogMessage("Я не поняла, что значит \"логин - номер вашего студенческого билета с @bsuir.by\"?", DialogMessageOrigin.USER),
-                DialogMessage("Вводите логин в формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер вашего студенческого билета.", DialogMessageOrigin.SUPPORT)
+                __dialog_msg("Логин от eduroam - номер вашего студенческого билета с @bsuir.by, пароль как в ИИС.", DialogMessageOrigin.SUPPORT),
+                __dialog_msg("Я не поняла, что значит \"логин - номер вашего студенческого билета с @bsuir.by\"?", DialogMessageOrigin.USER),
+                __dialog_msg("Вводите логин в формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер вашего студенческого билета.", DialogMessageOrigin.SUPPORT)
             ],
             [True]
         ),
@@ -95,8 +98,8 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
             ["Здравствуйте. Я пытаюсь восстановить пароль, но код подтверждения не приходит."],
             1,
             [
-                DialogMessage("Здравствуйте. Я не могу войти в СЭО. Я проверил свои учётные данные, и они правильные. Что делать?", DialogMessageOrigin.USER),
-                DialogMessage("Воспользуйтесь функцией сброса пароля.", DialogMessageOrigin.SUPPORT)
+                __dialog_msg("Здравствуйте. Я не могу войти в СЭО. Я проверил свои учётные данные, и они правильные. Что делать?", DialogMessageOrigin.USER),
+                __dialog_msg("Воспользуйтесь функцией сброса пароля.", DialogMessageOrigin.SUPPORT)
             ],
             [False]
         ),
@@ -104,8 +107,8 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
             ["Здравствуйте. А ещё такой вопрос. Где я могу получить ключи от аудитории 111-1? Я спросил на кафедре, но сказали, что ключа нет."],
             1,
             [
-                DialogMessage("Здравствуйте. Я не могу войти в СЭО. Я проверил свои учётные данные, и они правильные. Что делать?", DialogMessageOrigin.USER),
-                DialogMessage("Воспользуйтесь функцией сброса пароля.", DialogMessageOrigin.SUPPORT)
+                __dialog_msg("Здравствуйте. Я не могу войти в СЭО. Я проверил свои учётные данные, и они правильные. Что делать?", DialogMessageOrigin.USER),
+                __dialog_msg("Воспользуйтесь функцией сброса пароля.", DialogMessageOrigin.SUPPORT)
             ],
             [False]
         ),
@@ -113,7 +116,7 @@ from support_ai.dao.dialog.structs import DialogMessage, DialogMessageOrigin
             ["А можете сделать выгрузку зачисленных студентов за 2024 год?"],
             1,
             [
-                DialogMessage("Проверьте корректность введённых учётных данных. Если всё равно не получится войти, воспользуйтесь функцией восстановления пароля на странице авторизации.", DialogMessageOrigin.SUPPORT)
+                __dialog_msg("Проверьте корректность введённых учётных данных. Если всё равно не получится войти, воспользуйтесь функцией восстановления пароля на странице авторизации.", DialogMessageOrigin.SUPPORT)
             ],
             [False]
         )

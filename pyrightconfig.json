@@ -26,5 +26,6 @@
     "reportArgumentType": "error",
     "reportInvalidTypeForm": "error",
     "reportMissingImports": "error",
-    "reportUnusedClass": "warning"
+    "reportUnusedClass": "warning",
+    "reportUnreachable": "warning"
 }

@@ -8,6 +8,7 @@ class BaseQuanDAO(ABC):
     def add_data(self, vectors: np.ndarray, quans: list[Quan]):
         """
         Метод добавления вопросов-ответов в БД.
+        Не выбрасывает исключения.
         """
         pass
 
@@ -20,6 +21,7 @@ class BaseQuanDAO(ABC):
         threshold - порог, по которому идет поиск, выше определенного значения.
 
         Возвращает список вопросов ответов с указанной степенью схожести.
+        Не выбрасывает исключения.
         """
         pass
 
@@ -27,6 +29,7 @@ class BaseQuanDAO(ABC):
     def wipe(self):
         """
         Метод очистки векторной базы данных (Qdrant).
+        Не выбрасывает исключения.
         """
         pass
 
@@ -37,6 +40,8 @@ class BaseQuanDAO(ABC):
         point_id - id вопрос-ответа.
         old_question - старый вопрос.
         new_answer - новый ответ на старый вопрос.
+
+        Не выбрасывает исключения.
         """
         pass
 
@@ -45,6 +50,7 @@ class BaseQuanDAO(ABC):
         """
         Выполняет поиск вектора по полю question.
         Ищет полное соответствие.
+        Не выбрасывает исключения.
         """
         pass
 
@@ -52,6 +58,7 @@ class BaseQuanDAO(ABC):
     def search_by_ids(self, ids : list[str]) -> list[SignedQuan]:
         """
         Метод ищет вопросы-ответы по id.
+        Не выбрасывает исключения.
         """
         pass
 
@@ -59,5 +66,6 @@ class BaseQuanDAO(ABC):
     def remove_by_ids(self, ids : list[str]):
         """
         Метод удаляет вопросы-ответы по id.
+        Не выбрасывает исключения.
         """
         pass

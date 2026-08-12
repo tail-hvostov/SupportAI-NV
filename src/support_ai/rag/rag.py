@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from support_ai.config import settings
 import datetime
 import math
+from support_ai.dao.dao_exceptions import DAOObjectNotFoundException
 from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
 from support_ai.dao.quan.base_quan_dao import BaseQuanDAO
 from support_ai.dao.quan.structs import Quan, SignedQuan
@@ -247,20 +248,22 @@ class RAG:
         """
         Метод, принимающий новые запросы от пользователя в указанном диалоге.
         """
-        #Нужна обработка ошибок.
-        if options.dialog_id is None:
-            dialog = self.dialog_dao.create_dialog()
-            dialog_id = dialog.dialog_id
-        else:
-            dialog_id = options.dialog_id
-
-        subrequests = self.request_splitter.split_request(dialog_id, options.incoming_requests)
-        subanswers = []
-        for request in subrequests:
-            if request.clarify:
-                subanswers.append(self.config.clarify_response)
+        try:
+            if options.dialog_id is None:
+                dialog = self.dialog_dao.create_dialog()
+                dialog_id = dialog.dialog_id
             else:
-                pass
+                dialog_id = options.dialog_id
+
+            subrequests = self.request_splitter.split_request(dialog_id, options.incoming_requests)
+            subanswers = []
+            for request in subrequests:
+                if request.clarify:
+                    subanswers.append(self.config.clarify_response)
+                else:
+                    pass
+        except DAOObjectNotFoundException as e:
+            raise ServiceObjectNotFoundException(e.message)
     
     def wipe(self):
         """
@@ -403,7 +406,7 @@ class RAG:
             case RAGRegenerationStrategies.SHIFT:
                 result = self.__regenerate_with_shift(options.prev_result, options.history, options.prev_ids)
             case _:
-                raise ServiceNotImplementedException(f"Strategy \"{options.strategy}\" is not implemented.")
+                raise ServiceNotImplementedException(f"Strategy \"{options.strategy}\" is not implemented.") # pyright: ignore[reportUnreachable]
         result.attempt = options.attempt + 1
         return result
     

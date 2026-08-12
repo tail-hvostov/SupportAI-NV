@@ -6,9 +6,6 @@ def purify_message_contents(text: str) -> str:
     Эта функция будет пытаться удалять некоторые вставки в текст,
     не несущие смысла в тексте (например, изображения и документы).
     """
-    if not isinstance(text, str):
-        return text
-
     text = purify_from_email(text)
 
     text = re.sub(r'\[(.*?)\]\(tel:[^)]*\)', r'\1', text, flags=re.IGNORECASE)
