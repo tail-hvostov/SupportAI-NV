@@ -7,7 +7,7 @@ class BaseQuanDAO(ABC):
     @abstractmethod
     def add_data(self, vectors: np.ndarray, quans: list[Quan]):
         """
-        Метод добавления вопрос-ответа в Qdrant.
+        Метод добавления вопросов-ответов в БД.
         """
         pass
 
