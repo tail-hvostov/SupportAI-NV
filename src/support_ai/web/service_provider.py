@@ -1,3 +1,5 @@
+from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
+from support_ai.dao.dialog.mem_dialog_dao import MemDialogDAO
 from support_ai.dao.quan.base_quan_dao import BaseQuanDAO
 from support_ai.dao.quan.qdrant_quan_dao import QdrantQuanDAO
 from support_ai.rag.rag import RAG
@@ -42,10 +44,10 @@ def init_models() -> tuple[BaseGenerator, BaseEncoder, BaseReranker | None]:
                 encoder = create_encoder()
     return (generator, encoder, reranker)
 
-def init_dao(encoder : BaseEncoder) -> BaseQuanDAO:
-    return QdrantQuanDAO(encoder.get_embedding_size())
+def init_dao(encoder : BaseEncoder) -> tuple[BaseQuanDAO, BaseDialogDAO]:
+    return QdrantQuanDAO(encoder.get_embedding_size()), MemDialogDAO() # TODO
 
 def init_rag() -> RAG:
     generator, encoder, reranker = init_models()
-    quan_dao = init_dao(encoder)
-    return RAG(generator, encoder, reranker, quan_dao)  # pyright: ignore[reportCallIssue] TODO
+    quan_dao, dialog_dao = init_dao(encoder)
+    return RAG(generator, encoder, reranker, quan_dao, dialog_dao)
