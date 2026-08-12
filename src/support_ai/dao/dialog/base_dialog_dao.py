@@ -18,3 +18,10 @@ class BaseDialogDAO(ABC):
         Создаёт новый диалог.
         """
         pass
+
+    @abstractmethod
+    def get_dialog_count(self) -> int:
+        """
+        Возвращает количество диалогов.
+        """
+        pass

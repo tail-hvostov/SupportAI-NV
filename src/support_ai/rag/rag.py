@@ -261,7 +261,8 @@ class RAG:
                 if request.clarify:
                     subanswers.append(self.config.clarify_response)
                 else:
-                    pass
+                    reply = self.__answer_full_search(DialogQuan(request.text, "", QuestionIntents.SEARCH, None), [])
+                    subanswers.append(reply.result.answer)
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
     
