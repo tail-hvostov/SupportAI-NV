@@ -25,5 +25,6 @@
     "reportInvalidTypeVarUse": "warning",
     "reportArgumentType": "error",
     "reportInvalidTypeForm": "error",
-    "reportMissingImports": "error"
+    "reportMissingImports": "error",
+    "reportUnusedClass": "warning"
 }

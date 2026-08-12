@@ -93,6 +93,7 @@ class RequestSplitter:
         question = self.__make_question(incoming_requests)
         response = self.generator.generate_text(self.config.system_prompt, context, question, self.stop_words_collection)
         json_output = self.__extract_json_output(response)
+        had_validation_problems = False
 
         if json_output is not None:
             sample_adapter = TypeAdapter(RequestSplitSample)
@@ -105,10 +106,18 @@ class RequestSplitter:
                             sample = sample_adapter.validate_python(item)
                             samples.append(sample)
                         except ValidationError:
-                            pass
+                            print("При расчленении встречен элемент некорректного формата.")
+                            had_validation_problems = True
             except json.JSONDecodeError:
+                print("Не удалось извлечь JSON при расчленении.")
+                had_validation_problems = True
                 samples = []
         else:
+            print("Не удалось найти JSON при расчленении.")
+            had_validation_problems = True
             samples = []
+
+        if had_validation_problems:
+            print(f"Вывод LLM: {response}\n")
 
         return samples

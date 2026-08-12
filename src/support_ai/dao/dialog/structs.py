@@ -9,3 +9,7 @@ class DialogMessageOrigin(str, Enum):
 class DialogMessage:
     content : str
     origin : DialogMessageOrigin
+
+@dataclass
+class Dialog:
+    dialog_id : int

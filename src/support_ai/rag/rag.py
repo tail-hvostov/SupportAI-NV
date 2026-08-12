@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from support_ai.config import settings
 import datetime
 import math
+from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
 from support_ai.dao.quan.base_quan_dao import BaseQuanDAO
 from support_ai.dao.quan.structs import Quan, SignedQuan
 from support_ai.gitlab.base_loader import BaseGitlabLoader, GitlabLoaderException
@@ -15,6 +16,7 @@ from support_ai.llm.encoders.base_encoder import BaseEncoder
 from support_ai.llm.generators.base_generator import BaseGenerator
 from support_ai.llm.rerankers.base_reranker import BaseReranker
 from support_ai.rag.context import get_context, get_context_to_update
+from support_ai.rag.dtos import RAGAskOptions
 from support_ai.rag.intent_resolver import IntentResolver, IntentResolverConfig
 from support_ai.rag.quan_compression import compress_quans
 from support_ai.rag.request_splitter import RequestSplitter, RequestSplitterConfig
@@ -61,6 +63,7 @@ class RAGConfig(BaseModel):
     date_decay : float = 0.005
     compression_threshold : float = 0.8
     no_answer_response : str
+    clarify_response : str
 
 class RAGRegenerationStrategies(str, Enum):
     FINE = "fine"
@@ -84,6 +87,7 @@ class RAG:
     encoder : BaseEncoder
     reranker : BaseReranker | None
     quan_dao : BaseQuanDAO
+    dialog_dao : BaseDialogDAO
     sys_prompt : str
     config : RAGConfig
     intent_resolver : IntentResolver
@@ -91,7 +95,8 @@ class RAG:
     stop_words_collection : int
 
     def __init__(self, generator : BaseGenerator, encoder : BaseEncoder,
-                 reranker : BaseReranker | None, quan_dao : BaseQuanDAO):
+                 reranker : BaseReranker | None, quan_dao : BaseQuanDAO,
+                 dialog_dao : BaseDialogDAO):
         """
         Инициализация системы.
         """
@@ -100,9 +105,10 @@ class RAG:
         self.encoder = encoder
         self.reranker = reranker
         self.quan_dao = quan_dao
+        self.dialog_dao = dialog_dao
         self.sys_prompt = self.config.system_prompt.strip()
         self.intent_resolver = IntentResolver(generator, self.config.intents)
-        #self.request_splitter = RequestSplitter(generator, self.config.request_split)
+        self.request_splitter = RequestSplitter(generator, dialog_dao, self.config.request_split)
 
         self.stop_words_collection = generator.add_stop_words_collection(["Вопрос пользователя:", "Конец ответа", "Пример"])
 
@@ -236,6 +242,25 @@ class RAG:
             case QuestionIntents.REGENERATE:
                 similar_ans = self.quan_dao.search_by_ids(session.prev_ids)
                 return self.__make_chat_reply(result, actual_history, similar_ans)
+
+    def ask(self, options : RAGAskOptions):
+        """
+        Метод, принимающий новые запросы от пользователя в указанном диалоге.
+        """
+        #Нужна обработка ошибок.
+        if options.dialog_id is None:
+            dialog = self.dialog_dao.create_dialog()
+            dialog_id = dialog.dialog_id
+        else:
+            dialog_id = options.dialog_id
+
+        subrequests = self.request_splitter.split_request(dialog_id, options.incoming_requests)
+        subanswers = []
+        for request in subrequests:
+            if request.clarify:
+                subanswers.append(self.config.clarify_response)
+            else:
+                pass
     
     def wipe(self):
         """

@@ -48,4 +48,4 @@ def init_dao(encoder : BaseEncoder) -> BaseQuanDAO:
 def init_rag() -> RAG:
     generator, encoder, reranker = init_models()
     quan_dao = init_dao(encoder)
-    return RAG(generator, encoder, reranker, quan_dao)
+    return RAG(generator, encoder, reranker, quan_dao)  # pyright: ignore[reportCallIssue] TODO

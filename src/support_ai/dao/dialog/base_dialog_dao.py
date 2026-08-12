@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from support_ai.dao.dialog.structs import DialogMessage
+from support_ai.dao.dialog.structs import Dialog, DialogMessage
 
 class BaseDialogDAO(ABC):
 
@@ -9,5 +9,12 @@ class BaseDialogDAO(ABC):
         Забирает некоторое количество последних сообщений в диалоге.
         Если count = None, то возвращаются все сообщения.
         Сообщения возвращаются в порядке получения.
+        """
+        pass
+
+    @abstractmethod
+    def create_dialog(self) -> Dialog:
+        """
+        Создаёт новый диалог.
         """
         pass
