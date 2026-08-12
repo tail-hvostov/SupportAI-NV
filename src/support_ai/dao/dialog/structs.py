@@ -12,6 +12,12 @@ class DialogMessage:
     content : str
     origin : DialogMessageOrigin
 
+class DialogStates(str, Enum):
+    AWAIT_REQUESTS = "AWAIT_REQUESTS"
+    SUBANSWER_REVIEW = "SUBANSWER_REVIEW"
+    FINAL_REVIEW = "FINAL_REVIEW"
+
 @dataclass
 class Dialog:
     dialog_id : int
+    state : DialogStates

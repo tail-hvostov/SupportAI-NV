@@ -85,6 +85,9 @@ class RequestSplitter:
         return None
 
     def split_request(self, dialog_id : int, incoming_requests : list[str]) -> list[RequestSplitSample]:
+        """
+        Метод для расчленения запросов. Не контролирует исключения DAO.
+        """
         incoming_requests = RequestSplitter.__clear_incoming_requests(incoming_requests)
         if not incoming_requests:
             return []

@@ -25,3 +25,24 @@ class BaseDialogDAO(ABC):
         Возвращает количество диалогов.
         """
         pass
+
+    @abstractmethod
+    def get_dialog(self, dialog_id : int) -> Dialog:
+        """
+        Возвращает запись для диалога.
+        """
+        pass
+
+    @abstractmethod
+    def delete_dialog(self, dialog_id : int):
+        """
+        Полностью удаляет диалог.
+        """
+        pass
+
+    @abstractmethod
+    def update_dialog(self, dialog : Dialog):
+        """
+        Обновляет содержимое диалога.
+        """
+        pass
