@@ -251,11 +251,10 @@ class RAG:
         try:
             if options.dialog_id is None:
                 dialog = self.dialog_dao.create_dialog()
-                dialog_id = dialog.dialog_id
             else:
-                dialog_id = options.dialog_id
+                dialog = self.dialog_dao.get_dialog(options.dialog_id)
 
-            subrequests = self.request_splitter.split_request(dialog_id, options.incoming_requests)
+            subrequests = self.request_splitter.split_request(dialog.dialog_id, options.incoming_requests)
             subanswers = []
             for request in subrequests:
                 if request.clarify:
