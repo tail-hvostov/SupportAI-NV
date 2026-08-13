@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from support_ai.dao.dialog.structs import Dialog, DialogMessage
+from support_ai.dao.dialog.structs import Dialog, DialogMessage, DialogSubanswer
 
 class BaseDialogDAO(ABC):
 
@@ -41,8 +41,17 @@ class BaseDialogDAO(ABC):
         pass
 
     @abstractmethod
-    def update_dialog(self, dialog : Dialog):
+    def continue_dialog(self, dialog_id : int, requests : list[str], quans : list[tuple[str, str]]) -> Dialog:
         """
-        Обновляет содержимое диалога.
+        Переводит диалог из состояния AWAIT_REQUESTS в SUBANSWER_REVIEW.
+        requests - последние неотвеченные сообщения пользователя в порядке получения.
+        quans - список кортежей из промежуточных пар (вопрос, ответ).
+        """
+        pass
+
+    @abstractmethod
+    def get_subanswers(self, dialog_id : int, exclude_evaluated : bool = False) -> list[DialogSubanswer]:
+        """
+        Возвращает промежуточные ответы диалога.
         """
         pass

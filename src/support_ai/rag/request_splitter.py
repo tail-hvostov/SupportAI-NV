@@ -3,7 +3,7 @@ import json
 from pydantic import TypeAdapter, ValidationError
 from pydantic.dataclasses import dataclass
 from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
-from support_ai.dao.dialog.structs import DialogMessageOrigin
+from support_ai.dao.dialog.structs import DialogMessageOrigins
 from support_ai.llm.generators.base_generator import BaseGenerator
 import re
 
@@ -62,7 +62,7 @@ class RequestSplitter:
         messages = self.dialog_dao.get_last_messages(dialog_id, self.config.prev_count)
         result += f"{self.config.history_prefix}\n"
         for message in messages:
-            if message.origin == DialogMessageOrigin.USER:
+            if message.origin == DialogMessageOrigins.USER:
                 msg_line = "П: "
             else:
                 msg_line = "Р: "
