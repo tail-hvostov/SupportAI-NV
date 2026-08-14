@@ -18,3 +18,7 @@ class ServiceNotImplementedException(ServiceException):
 class ServiceUnprocessableContentException(ServiceException):
     def __init__(self, message : str = "Unprocessable content"):
         super().__init__(message, 422)
+
+class ServiceConflictException(ServiceException):
+    def __init__(self, message : str = "Conflict"):
+            super().__init__(message, 409)

@@ -7,7 +7,7 @@ import datetime
 import math
 from support_ai.dao.dao_exceptions import DAOObjectNotFoundException
 from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
-from support_ai.dao.dialog.structs import Dialog, DialogStates
+from support_ai.dao.dialog.structs import Dialog, DialogMessage, DialogMessageOrigins, DialogStates, DialogSubanswer, DialogSubanswerStates
 from support_ai.dao.quan.base_quan_dao import BaseQuanDAO
 from support_ai.dao.quan.structs import Quan, SignedQuan
 from support_ai.gitlab.base_loader import BaseGitlabLoader, GitlabLoaderException
@@ -18,13 +18,13 @@ from support_ai.llm.encoders.base_encoder import BaseEncoder
 from support_ai.llm.generators.base_generator import BaseGenerator
 from support_ai.llm.rerankers.base_reranker import BaseReranker
 from support_ai.rag.context import get_context, get_context_to_update
-from support_ai.rag.dtos import RAGAskOptions, RAGAskResponse
+from support_ai.rag.dtos import RAGAskOptions, RAGAskResponse, RAGAskSubanswer
 from support_ai.rag.intent_resolver import IntentResolver, IntentResolverConfig
 from support_ai.rag.quan_compression import compress_quans
 from support_ai.rag.request_splitter import RequestSplitter, RequestSplitterConfig
 from support_ai.structs.dialog_quan import DialogQuan
 from support_ai.structs.question_intents import QuestionIntents
-from support_ai.web.service_exceptions import ServiceFailedDependencyException, ServiceObjectNotFoundException
+from support_ai.web.service_exceptions import ServiceConflictException, ServiceFailedDependencyException, ServiceObjectNotFoundException
 
 IDS_FIELD_DESCRIPTION = "Список ключей использованных вопросов-ответов. " \
                         "Их порядок важен. Возвращается методами, " \
@@ -256,16 +256,27 @@ class RAG:
             else:
                 dialog = self.dialog_dao.get_dialog(options.dialog_id)
 
+            if dialog.state != DialogStates.AWAIT_REQUESTS:
+                raise ServiceConflictException("Dialog is not awaiting requests.")
+
+            dialog.state = DialogStates.SUBANSWER_REVIEW
+            self.dialog_dao.update_dialog(dialog)
+
+            new_messages = [DialogMessage(0, dialog.dialog_id, i, DialogMessageOrigins.USER) for i in options.incoming_requests]
+            self.dialog_dao.add_messages(dialog.dialog_id, new_messages)
+
             subrequests = self.request_splitter.split_request(dialog.dialog_id, options.incoming_requests)
-            subanswers = []
+            subanswers : list[DialogSubanswer] = []
             for request in subrequests:
                 if request.clarify:
-                    subanswers.append(self.config.clarify_response)
+                    subanswers.append(DialogSubanswer(0, dialog.dialog_id, request.text, self.config.clarify_response, DialogSubanswerStates.NOT_EVALUATED))
                 else:
                     reply = self.__answer_full_search(DialogQuan(request.text, "", QuestionIntents.SEARCH, None), [])
-                    subanswers.append(reply.result.answer)
+                    subanswer = DialogSubanswer(0, dialog.dialog_id, request.text, reply.result.answer, DialogSubanswerStates.NOT_EVALUATED)
+                    subanswers.append(subanswer)
+            self.dialog_dao.set_subanswers(dialog.dialog_id, subanswers)
             
-            return RAGAskResponse() # type: ignore
+            return RAGAskResponse(dialog.dialog_id, [RAGAskSubanswer(ans.dialog_id, ans.question, ans.answer) for ans in subanswers])
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
     
