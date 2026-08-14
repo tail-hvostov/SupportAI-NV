@@ -7,6 +7,7 @@ import datetime
 import math
 from support_ai.dao.dao_exceptions import DAOObjectNotFoundException
 from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
+from support_ai.dao.dialog.structs import Dialog, DialogStates
 from support_ai.dao.quan.base_quan_dao import BaseQuanDAO
 from support_ai.dao.quan.structs import Quan, SignedQuan
 from support_ai.gitlab.base_loader import BaseGitlabLoader, GitlabLoaderException
@@ -17,7 +18,7 @@ from support_ai.llm.encoders.base_encoder import BaseEncoder
 from support_ai.llm.generators.base_generator import BaseGenerator
 from support_ai.llm.rerankers.base_reranker import BaseReranker
 from support_ai.rag.context import get_context, get_context_to_update
-from support_ai.rag.dtos import RAGAskOptions
+from support_ai.rag.dtos import RAGAskOptions, RAGAskResponse
 from support_ai.rag.intent_resolver import IntentResolver, IntentResolverConfig
 from support_ai.rag.quan_compression import compress_quans
 from support_ai.rag.request_splitter import RequestSplitter, RequestSplitterConfig
@@ -244,13 +245,14 @@ class RAG:
                 similar_ans = self.quan_dao.search_by_ids(session.prev_ids)
                 return self.__make_chat_reply(result, actual_history, similar_ans)
 
-    def ask(self, options : RAGAskOptions):
+    def ask(self, options : RAGAskOptions) -> RAGAskResponse:
         """
         Метод, принимающий новые запросы от пользователя в указанном диалоге.
+        Переводит диалог из состояния AWAIT_REQUESTS в SUBANSWER_REVIEW.
         """
         try:
             if options.dialog_id is None:
-                dialog = self.dialog_dao.create_dialog()
+                dialog = self.dialog_dao.create_dialog(Dialog(0, DialogStates.AWAIT_REQUESTS))
             else:
                 dialog = self.dialog_dao.get_dialog(options.dialog_id)
 
@@ -262,6 +264,8 @@ class RAG:
                 else:
                     reply = self.__answer_full_search(DialogQuan(request.text, "", QuestionIntents.SEARCH, None), [])
                     subanswers.append(reply.result.answer)
+            
+            return RAGAskResponse() # type: ignore
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
     
