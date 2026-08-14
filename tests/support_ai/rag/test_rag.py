@@ -1,9 +1,37 @@
-from support_ai.dao.dialog.structs import Dialog
-from support_ai.rag.dtos import RAGAskOptions
+from copy import copy
+from support_ai.dao.dialog.structs import (
+    Dialog,
+    DialogMessage,
+    DialogMessageOrigins,
+    DialogStates
+)
+from support_ai.rag.dtos import RAGAskOptions, RAGAskSubanswer
 from support_ai.rag.rag import RAG
 
 def test_ask_smoke(rag_mem_dial_empty_quan):
     rag : RAG = rag_mem_dial_empty_quan
 
-    rag.dialog_dao.create_dialog(Dialog())
-    options = RAGAskOptions()
+    dialog = rag.dialog_dao.create_dialog(Dialog(0, DialogStates.AWAIT_REQUESTS))
+    messages = [DialogMessage(0, dialog.dialog_id, "Не получается войти в eduroam.", DialogMessageOrigins.USER),
+                DialogMessage(0, dialog.dialog_id, "Используйте логин вида XXXXXXXX@bsuir.by как логин, где XXXXXXXX - номер вашего студенческого, и пароль от ИИС.", DialogMessageOrigins.USER)]
+    rag.dialog_dao.add_messages(dialog.dialog_id, messages)
+    requests = ["Что-то всё равно не работает."]
+    options = RAGAskOptions(dialog.dialog_id, requests)
+
+    response = rag.ask(options)
+
+    final_dialog = rag.dialog_dao.get_dialog(dialog.dialog_id)
+    assert final_dialog.state == DialogStates.SUBANSWER_REVIEW, "Wrong dialog state."
+    assert response.dialog_id == dialog.dialog_id, "Dialog ids must be equal."
+    assert len(response.subanswers) > 0, "Response must contain subanswers."
+    last_messages = rag.dialog_dao.get_last_messages(dialog.dialog_id)
+    assert len(last_messages) == (len(messages) + 1), "Ask method must add new messages."
+    assert last_messages[-1].content == requests[-1]
+    db_subans = rag.dialog_dao.get_subanswers(dialog.dialog_id)
+    assert len(db_subans) == len(response.subanswers), "Response does not math the database."
+    db_subans = [RAGAskSubanswer(item.subans_id, item.question, item.answer) for item in db_subans]
+    db_subans.sort(key=lambda x: x.subans_id)
+    rs_subans = copy(response.subanswers)
+    rs_subans.sort(key=lambda x: x.subans_id)
+    for s1, s2 in zip(db_subans, rs_subans):
+        assert s1 == s2
