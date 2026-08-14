@@ -262,10 +262,10 @@ class RAG:
             dialog.state = DialogStates.SUBANSWER_REVIEW
             self.dialog_dao.update_dialog(dialog)
 
+            subrequests = self.request_splitter.split_request(dialog.dialog_id, options.incoming_requests)
             new_messages = [DialogMessage(0, dialog.dialog_id, i, DialogMessageOrigins.USER) for i in options.incoming_requests]
             self.dialog_dao.add_messages(dialog.dialog_id, new_messages)
 
-            subrequests = self.request_splitter.split_request(dialog.dialog_id, options.incoming_requests)
             subanswers : list[DialogSubanswer] = []
             for request in subrequests:
                 if request.clarify:

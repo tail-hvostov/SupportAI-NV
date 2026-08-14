@@ -88,7 +88,7 @@ rag:
       QUERY: <переписанный запрос>
   request_split:
     prev_count: 3
-    stop_words_enabled: true
+    stop_words_enabled: false
     stop_words: ["ОБЪЯСНЕНИЯ:"]
     incoming_prefix : "НОВЫЕ СООБЩЕНИЯ:"
     history_prefix : "ПРЕДЫДУЩИЕ СООБЩЕНИЯ:"
