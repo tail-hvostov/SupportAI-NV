@@ -1,4 +1,5 @@
 from copy import copy
+import pytest
 from support_ai.dao.dialog.structs import (
     Dialog,
     DialogMessage,
@@ -7,6 +8,7 @@ from support_ai.dao.dialog.structs import (
 )
 from support_ai.rag.dtos import RAGAskOptions, RAGAskSubanswer
 from support_ai.rag.rag import RAG
+from support_ai.web.service_exceptions import ServiceConflictException, ServiceObjectNotFoundException
 
 def test_ask_smoke(rag_mem_dial_empty_quan):
     rag : RAG = rag_mem_dial_empty_quan
@@ -50,3 +52,26 @@ def test_ask_new_dialog(rag_mem_dial_empty_quan):
     assert len(response.subanswers) > 0, "Response must contain subanswers."
     last_messages = rag.dialog_dao.get_last_messages(dialog.dialog_id)
     assert len(last_messages) == 1, "Ask method must add new messages."
+
+def test_ask_conflict(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+
+    dialog = rag.dialog_dao.create_dialog(Dialog(0, DialogStates.FINAL_REVIEW))
+    messages = [DialogMessage(0, dialog.dialog_id, "Не получается войти в eduroam.", DialogMessageOrigins.USER)]
+    rag.dialog_dao.add_messages(dialog.dialog_id, messages)
+    requests = ["Что-то всё равно не работает."]
+    options = RAGAskOptions(dialog.dialog_id, requests)
+
+    with pytest.raises(ServiceConflictException):
+        rag.ask(options)
+
+def test_ask_wrong_id(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+
+    dialog = rag.dialog_dao.create_dialog(Dialog(0, DialogStates.FINAL_REVIEW))
+    rag.dialog_dao.delete_dialog(dialog.dialog_id)
+    requests = ["Что-то всё равно не работает."]
+    options = RAGAskOptions(dialog.dialog_id, requests)
+
+    with pytest.raises(ServiceObjectNotFoundException):
+        rag.ask(options)
