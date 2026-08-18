@@ -37,7 +37,7 @@ class TLiteGenerator(BaseGenerator):
         self.max_tokens = config.max_tokens
         self.stop_words_collections = [self.STANDARD_STOP_WORDS]
 
-    def generate_text(self, system_prompt : str, context : str, question : str, collection_key : int = 0) -> str:
+    def generate_text(self, system_prompt : str, context : str, question : str, collection_key : int = 0, sampling_enabled : bool = True) -> str:
         if (collection_key < 0) or (collection_key >= len(self.stop_words_collections)):
             collection_key = 0
         output = self.llm.create_chat_completion(
@@ -56,7 +56,7 @@ class TLiteGenerator(BaseGenerator):
                 },
             ],
             stop=self.stop_words_collections[collection_key],
-            temperature=self.temperature, 
+            temperature=self.temperature if sampling_enabled else 0.0, 
             max_tokens=self.max_tokens
         )
         return str(output["choices"][0]["message"]["content"])

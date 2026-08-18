@@ -7,7 +7,7 @@ class BaseGeneratorConfig(BaseModel):
 class BaseGenerator(ABC):
 
     @abstractmethod
-    def generate_text(self, system_prompt : str, context : str, question : str, collection_key : int = 0) -> str:
+    def generate_text(self, system_prompt : str, context : str, question : str, collection_key : int = 0, sampling_enabled : bool = True) -> str:
         """
         Метод для генерации текста.
         Если collection_key = 0, то будет применён стандартный набор стоп-слов.

@@ -94,7 +94,7 @@ class RequestSplitter:
         
         context = self.__make_context(dialog_id)
         question = self.__make_question(incoming_requests)
-        response = self.generator.generate_text(self.config.system_prompt, context, question, self.stop_words_collection)
+        response = self.generator.generate_text(self.config.system_prompt, context, question, self.stop_words_collection, False)
         json_output = self.__extract_json_output(response)
         had_validation_problems = False
 
