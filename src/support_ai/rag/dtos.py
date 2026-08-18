@@ -1,4 +1,5 @@
-from pydantic import Field
+from enum import Enum
+from pydantic import Field, model_validator
 from pydantic.dataclasses import dataclass
 
 @dataclass
@@ -16,3 +17,31 @@ class RAGAskSubanswer:
 class RAGAskResponse:
     dialog_id : int = Field(description="id диалога.")
     subanswers : list[RAGAskSubanswer] = Field(description="Список промежуточных ответов.")
+
+class RAGSubanswerMark(str, Enum):
+    APPROVED = "approved"
+    """Оценка, когда промежуточный ответ полностью устраивает. За такую оценку система начисляет вознаграждения."""
+    REPLACED = "replaced"
+    """Оценка, когда промежуточный ответ не устроил полностью и работник указал свой ответ. За такую оценку начисляются сильные штрафы."""
+    CONFIRMED = "confirmed"
+    """Оценка, когда ответ в целом устраивает. Бонусы за такую оценку не предусмотрены."""
+    REJECTED = "rejected"
+    """Промежуточный ответ расценён как избыточный и должен быть отброшен."""
+
+@dataclass
+class RAGSubanswerReview:
+    subans_id : int = Field(description="id промежуточного ответа.")
+    correct_question : str | None = Field(default=None, description="Корректная формулировка промежуточного запроса. Обязательна для REPLACED.")
+    correct_answer : str | None = Field(default=None, description="Корректная формулировка промежуточного ответа. Обязательна для REPLACED.")
+    mark : RAGSubanswerMark = Field(description="Оценка промежуточного ответа.")
+
+    @model_validator(mode="after")
+    def check_mark_compliance(self) -> 'RAGSubanswerReview':
+        if self.mark == RAGSubanswerMark.REPLACED:
+            if (self.correct_question is None) or (self.correct_answer is None):
+                raise ValueError("Correct question and answer must be provided for \"replaced\".")
+        return self
+
+@dataclass
+class RAGReviewOptions:
+    dialog_id : int = Field(description="Идентификатор диалога в системе.")

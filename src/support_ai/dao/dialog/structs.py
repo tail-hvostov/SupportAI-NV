@@ -27,6 +27,7 @@ class DialogSubanswerStates(int, Enum):
     APPROVED = 1
     REPLACED = 2
     CONFIRMED = 3
+    REJECTED = 4
 
 @dataclass
 class DialogSubanswer:
