@@ -8,11 +8,11 @@ class RAGAskOptions:
 
 @dataclass
 class RAGAskSubanswer:
-    subans_id : int
-    question : str
-    answer : str
+    subans_id : int = Field(description="id промежуточного ответа.")
+    question : str = Field(description="Выделенный вопрос (запрос) пользователя.")
+    answer : str = Field(description="Предлагаемый ответ на вопрос.")
 
 @dataclass
 class RAGAskResponse:
-    dialog_id : int
-    subanswers : list[RAGAskSubanswer]
+    dialog_id : int = Field(description="id диалога.")
+    subanswers : list[RAGAskSubanswer] = Field(description="Список промежуточных ответов.")
