@@ -13,9 +13,18 @@ class RAGAskSubanswer:
     question : str = Field(description="Выделенный вопрос (запрос) пользователя.")
     answer : str = Field(description="Предлагаемый ответ на вопрос.")
 
+class RAGDialogStates(str, Enum):
+    AWAIT_ASKING = "await_asking"
+    """Все предыдущие вопросы и ответы подтверждены и сохранены. Возможно получение новых вопросов."""
+    SUBANSWER_REVIEW = "subanswer_review"
+    """Ожидается проверка промежуточных ответов."""
+    FINAL_REVIEW = "final_review"
+    """Промежуточные вопросы и ответы сохранены."""
+
 @dataclass
 class RAGAskResponse:
     dialog_id : int = Field(description="id диалога.")
+    dialog_state : RAGDialogStates = Field(description="Текущее состояние диалога.")
     subanswers : list[RAGAskSubanswer] = Field(description="Список промежуточных ответов.")
 
 class RAGSubanswerMark(str, Enum):

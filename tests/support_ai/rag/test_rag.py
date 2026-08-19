@@ -6,7 +6,7 @@ from support_ai.dao.dialog.structs import (
     DialogMessageOrigins,
     DialogStates
 )
-from support_ai.rag.dtos import RAGAskOptions, RAGAskSubanswer
+from support_ai.rag.dtos import RAGAskOptions, RAGAskSubanswer, RAGDialogStates
 from support_ai.rag.rag import RAG
 from support_ai.web.service_exceptions import ServiceConflictException, ServiceObjectNotFoundException
 
@@ -24,6 +24,7 @@ def test_ask_smoke(rag_mem_dial_empty_quan):
 
     final_dialog = rag.dialog_dao.get_dialog(dialog.dialog_id)
     assert final_dialog.state == DialogStates.SUBANSWER_REVIEW, "Wrong dialog state."
+    assert response.dialog_state == RAGDialogStates.SUBANSWER_REVIEW, "Wrong dialog state in the response."
     assert response.dialog_id == dialog.dialog_id, "Dialog ids must be equal."
     assert len(response.subanswers) > 0, "Response must contain subanswers."
     last_messages = rag.dialog_dao.get_last_messages(dialog.dialog_id)

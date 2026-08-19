@@ -18,7 +18,7 @@ from support_ai.llm.encoders.base_encoder import BaseEncoder
 from support_ai.llm.generators.base_generator import BaseGenerator
 from support_ai.llm.rerankers.base_reranker import BaseReranker
 from support_ai.rag.context import get_context, get_context_to_update
-from support_ai.rag.dtos import RAGAskOptions, RAGAskResponse, RAGAskSubanswer, RAGReviewOptions
+from support_ai.rag.dtos import RAGAskOptions, RAGAskResponse, RAGAskSubanswer, RAGDialogStates, RAGReviewOptions
 from support_ai.rag.intent_resolver import IntentResolver, IntentResolverConfig
 from support_ai.rag.quan_compression import compress_quans
 from support_ai.rag.request_splitter import RequestSplitter, RequestSplitterConfig
@@ -276,7 +276,7 @@ class RAG:
                     subanswers.append(subanswer)
             self.dialog_dao.set_subanswers(dialog.dialog_id, subanswers)
             
-            return RAGAskResponse(dialog.dialog_id, [RAGAskSubanswer(ans.dialog_id, ans.question, ans.answer) for ans in subanswers])
+            return RAGAskResponse(dialog.dialog_id, RAGDialogStates.SUBANSWER_REVIEW, [RAGAskSubanswer(ans.dialog_id, ans.question, ans.answer) for ans in subanswers])
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
 
