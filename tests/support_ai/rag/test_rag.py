@@ -76,3 +76,4 @@ def test_ask_wrong_id(rag_mem_dial_empty_quan):
 
     with pytest.raises(ServiceObjectNotFoundException):
         rag.ask(options)
+

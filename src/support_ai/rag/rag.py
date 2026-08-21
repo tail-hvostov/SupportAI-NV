@@ -24,7 +24,16 @@ from support_ai.llm.encoders.base_encoder import BaseEncoder
 from support_ai.llm.generators.base_generator import BaseGenerator
 from support_ai.llm.rerankers.base_reranker import BaseReranker
 from support_ai.rag.context import get_context, get_context_to_update
-from support_ai.rag.dtos import RAGAskOptions, RAGAskResponse, RAGAskSubanswer, RAGDialogStates, RAGReviewOptions
+from support_ai.rag.dtos import (
+    RAGAskOptions,
+    RAGAskResponse,
+    RAGAskSubanswer,
+    RAGDialogStates,
+    RAGReviewOptions,
+    RAGReviewParagraph,
+    RAGReviewResponse,
+    RAGReviewSubanswer
+)
 from support_ai.rag.intent_resolver import IntentResolver, IntentResolverConfig
 from support_ai.rag.quan_compression import compress_quans
 from support_ai.rag.request_splitter import RequestSplitter, RequestSplitterConfig
@@ -263,7 +272,7 @@ class RAG:
                 dialog = self.dialog_dao.get_dialog(options.dialog_id)
 
             if dialog.state != DialogStates.AWAIT_REQUESTS:
-                raise ServiceConflictException("Dialog is not awaiting requests.")
+                raise ServiceConflictException("This dialog is not awaiting requests.")
 
             dialog.state = DialogStates.REVIEW
             self.dialog_dao.update_dialog(dialog)
@@ -286,13 +295,37 @@ class RAG:
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
 
-    def review(self, options : RAGReviewOptions):
+    def review(self, options : RAGReviewOptions) -> RAGReviewResponse:
         """
         Метод для оценки промежуточных ответов.
-        Переводит диалог из состояния SUBANSWER_REVIEW в AWAIT_REQUESTS или FINAL_REVIEW.
-        Переход между состояниями не происходит, если оценены не все промежуточные ответы.
+        Переводит диалог из состояния SUBANSWER_REVIEW в REVIEW.
+        Для получения позитивного результата необходима оценка или отмена каждого из предоставленных ask ответов.
         """
-        pass
+        try:
+            dialog = self.dialog_dao.get_dialog(options.dialog_id)
+            if dialog.state != DialogStates.REVIEW:
+                raise ServiceConflictException("This dialog is not awaiting review.")
+
+            subanswers = self.dialog_dao.get_subanswers(options.dialog_id)
+            expected_subans_ids = set([i.subans_id for i in subanswers])
+            actual_subans_ids = set([i.subans_id for i in options.content if isinstance(i, RAGReviewSubanswer)])
+            if expected_subans_ids.issuperset(actual_subans_ids):
+                raise ServiceConflictException("Wrong subanswer ids.")
+            
+            dialog.state = DialogStates.AWAIT_REQUESTS
+            self.dialog_dao.update_dialog(dialog)
+
+            full_answer = ""
+            for item in options.content:
+                if isinstance(item, RAGReviewParagraph):
+                    full_answer += item.text
+                else:
+                    full_answer += item.correct_answer
+
+            self.dialog_dao.add_messages(options.dialog_id, [DialogMessage(0, options.dialog_id, full_answer, DialogMessageOrigins.SUPPORT)])
+            return RAGReviewResponse(options.dialog_id, RAGDialogStates.AWAIT_ASKING, full_answer)
+        except DAOObjectNotFoundException as e:
+            raise ServiceObjectNotFoundException(e.message)
     
     def wipe(self):
         """

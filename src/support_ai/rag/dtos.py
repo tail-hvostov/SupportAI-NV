@@ -53,11 +53,28 @@ class RAGReviewParagraph:
 
 @dataclass
 class RAGReviewOptions:
+    """
+    DTO для оценки и ручной доработки ответа. Если в списке отсутствует id какого-либо промежуточного ответа, то он считается отклонённым.
+    """
     dialog_id : int = Field(description="Идентификатор диалога в системе.")
     split_complete : bool = Field(description="Флаг, обозначающий правильность расчленения запроса. Может использоваться для статистики.")
     content : list[RAGReviewParagraph | RAGReviewSubanswer] = Field(description="Список, представляющий конечный вид полного ответа на запрос, составленный из отредактированных промежуточных ответов и дополнительных вставок.")
-    rejected_subanswers : list[int] = Field(description="Список идентификаторов промежуточных ответов, которые были признаны избыточными и должны быть отброшены. Для отброшенных ответов не применяются какие-либо штрафы.")
+
+    @model_validator(mode="after")
+    def check_subans_uniqueness(self) -> 'RAGReviewOptions':
+        expected_len = 0
+        subans_ids = set()
+
+        for item in self.content:
+            if isinstance(item, RAGReviewSubanswer):
+                expected_len += 1
+                subans_ids.add(item.subans_id)
+                if len(subans_ids) != expected_len:
+                    raise ValueError("Subanswers' ids must be unique.")
+        return self
 
 @dataclass
 class RAGReviewResponse:
-    full_answer : str
+    dialog_id : int = Field(description="id диалога.")
+    dialog_state : RAGDialogStates = Field(description="Текущее состояние диалога.")
+    full_answer : str = Field(description="Полный ответ на исходный запрос.")
