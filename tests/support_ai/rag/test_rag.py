@@ -1,12 +1,22 @@
 from copy import copy
 import pytest
+from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
 from support_ai.dao.dialog.structs import (
     Dialog,
     DialogMessage,
     DialogMessageOrigins,
-    DialogStates
+    DialogStates,
+    DialogSubanswer
 )
-from support_ai.rag.dtos import RAGAskOptions, RAGAskSubanswer, RAGDialogStates
+from support_ai.rag.dtos import (
+    RAGAskOptions,
+    RAGAskSubanswer,
+    RAGDialogStates,
+    RAGReviewOptions,
+    RAGReviewParagraph,
+    RAGReviewSubanswer,
+    RAGReviewSubanswerMark
+)
 from support_ai.rag.rag import RAG
 from support_ai.web.service_exceptions import ServiceConflictException, ServiceObjectNotFoundException
 
@@ -77,3 +87,31 @@ def test_ask_wrong_id(rag_mem_dial_empty_quan):
     with pytest.raises(ServiceObjectNotFoundException):
         rag.ask(options)
 
+def test_review_smoke_without_rating(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    par1 = "Используйте логин в " \
+           "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+           "билета, и пароль от ИИС."
+    par2 = "Используйте настройки Wi-Fi как на фото."
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, "Как войти в eduroam?", DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    subans_id = dialog_dao.get_subanswers(dialog.dialog_id)[0].subans_id
+
+    options = RAGReviewOptions(dialog.dialog_id, False,
+                               [RAGReviewSubanswer(subans_id, None, None, RAGReviewSubanswerMark.APPROVED),
+                                RAGReviewParagraph(par2)])
+    response = rag.review(options)
+    assert response.dialog_id == dialog.dialog_id, "Dialog ids don't match."
+    assert response.dialog_state == RAGDialogStates.AWAIT_ASKING, "Wrong dialog state in response."
+    assert response.full_answer == (f"{par1}\n{par2}"), "Full answer does not match the contents."
+
+    dialog2 = dialog_dao.get_dialog(dialog.dialog_id)
+    assert dialog2.state == DialogStates.AWAIT_REQUESTS, "Wrong dialog state."
+    assert 0 == len(dialog_dao.get_subanswers(dialog.dialog_id)), "Subanswers must be destroyed."
+    messages = dialog_dao.get_last_messages(dialog.dialog_id)
+    assert 2 == len(messages), "There must be 2 messages."
+    assert response.full_answer == messages[-1].content

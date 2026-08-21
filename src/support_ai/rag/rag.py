@@ -309,20 +309,28 @@ class RAG:
             subanswers = self.dialog_dao.get_subanswers(options.dialog_id)
             expected_subans_ids = set([i.subans_id for i in subanswers])
             actual_subans_ids = set([i.subans_id for i in options.content if isinstance(i, RAGReviewSubanswer)])
-            if expected_subans_ids.issuperset(actual_subans_ids):
+            if not expected_subans_ids.issuperset(actual_subans_ids):
                 raise ServiceConflictException("Wrong subanswer ids.")
-            
+
+            subanswer_map = {subans.subans_id: subans for subans in subanswers}
             dialog.state = DialogStates.AWAIT_REQUESTS
             self.dialog_dao.update_dialog(dialog)
 
             full_answer = ""
+            delimiter = ""
             for item in options.content:
+                full_answer += delimiter
+                delimiter = "\n"
                 if isinstance(item, RAGReviewParagraph):
                     full_answer += item.text
                 else:
-                    full_answer += item.correct_answer
+                    if item.correct_answer is None:
+                        full_answer += subanswer_map[item.subans_id].answer
+                    else:
+                        full_answer += item.correct_answer
 
             self.dialog_dao.add_messages(options.dialog_id, [DialogMessage(0, options.dialog_id, full_answer, DialogMessageOrigins.SUPPORT)])
+            self.dialog_dao.set_subanswers(dialog.dialog_id, [])
             return RAGReviewResponse(options.dialog_id, RAGDialogStates.AWAIT_ASKING, full_answer)
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
