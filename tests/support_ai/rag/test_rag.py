@@ -146,7 +146,6 @@ def test_review_answer_modification(rag_mem_dial_empty_quan):
     par1 = "Используйте логин в " \
            "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
            "билета, и пароль от ИИС."
-    par2 = "Используйте настройки Wi-Fi как на фото."
     par3 = "Чтобы войти в СЭО, сбросьте пароль."
 
     dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW))
@@ -166,3 +165,60 @@ def test_review_answer_modification(rag_mem_dial_empty_quan):
                                 RAGReviewSubanswer(subans_ids[2], "wow", ans2, RAGReviewSubanswerMark.REPLACED)])
     response = rag.review(options)
     assert response.full_answer == (f"{ans0}\n{ans1}\n{ans2}"), "Answers must be replaced."
+
+def test_review_wrong_dialog_id(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    par2 = "Используйте настройки Wi-Fi как на фото."
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW))
+    dialog_dao.delete_dialog(dialog.dialog_id)
+
+    options = RAGReviewOptions(dialog.dialog_id, False,
+                               [RAGReviewSubanswer(0, None, None, RAGReviewSubanswerMark.APPROVED),
+                                RAGReviewParagraph(par2)])
+    with pytest.raises(ServiceObjectNotFoundException):
+        rag.review(options)
+
+def test_review_wrong_dialog_state(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    par1 = "Используйте логин в " \
+               "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+               "билета, и пароль от ИИС."
+    par2 = "Используйте настройки Wi-Fi как на фото."
+    par3 = "Чтобы войти в СЭО, сбросьте пароль."
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.AWAIT_REQUESTS))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, "Как войти в eduroam? И ещё я не могу войти в СЭО.", DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3),
+                                                    DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1),
+                                                    DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    subans_ids = [i.subans_id for i in dialog_dao.get_subanswers(dialog.dialog_id)]
+
+    options = RAGReviewOptions(dialog.dialog_id, False,
+                               [RAGReviewSubanswer(subans_ids[0], None, None, RAGReviewSubanswerMark.APPROVED),
+                                RAGReviewParagraph(par2)])
+    with pytest.raises(ServiceConflictException):
+        rag.review(options)
+
+def test_review_wrong_subanswer_id(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    par1 = "Используйте логин в " \
+           "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+           "билета, и пароль от ИИС."
+    par2 = "Используйте настройки Wi-Fi как на фото."
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, "Как войти в eduroam?", DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    subans_id = dialog_dao.get_subanswers(dialog.dialog_id)[0].subans_id
+
+    options = RAGReviewOptions(dialog.dialog_id, False,
+                               [RAGReviewSubanswer(subans_id + 1, None, None, RAGReviewSubanswerMark.APPROVED),
+                                RAGReviewParagraph(par2)])
+    with pytest.raises(ServiceConflictException):
+        rag.review(options)
