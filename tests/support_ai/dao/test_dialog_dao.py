@@ -7,8 +7,7 @@ from support_ai.dao.dialog.structs import (
     DialogMessage,
     DialogStates,
     DialogMessageOrigins,
-    DialogSubanswer,
-    DialogSubanswerStates
+    DialogSubanswer
 )
 
 test_params = {
@@ -25,7 +24,7 @@ test_params = {
 def test_create_dialog(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.FINAL_REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW)
     old_count = instance.get_dialog_count()
     dialog = instance.create_dialog(sample)
     new_count = instance.get_dialog_count()
@@ -43,7 +42,7 @@ def test_create_dialog(dao_type):
 def test_get_dialog(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.FINAL_REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW)
     dialog = instance.create_dialog(sample)
     dialog2 = instance.get_dialog(dialog.dialog_id)
     assert dialog == dialog2, "Value from get_dialog must match the original one."
@@ -56,7 +55,7 @@ def test_get_dialog(dao_type):
 def test_delete_dialog(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.FINAL_REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW)
     dialog = instance.create_dialog(sample)
     instance.delete_dialog(dialog.dialog_id)
     with pytest.raises(DAOObjectNotFoundException):
@@ -66,7 +65,7 @@ def test_delete_dialog(dao_type):
 def test_get_dialog_count(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.FINAL_REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW)
     count1 = instance.get_dialog_count()
     dialog1 = instance.create_dialog(sample)
     instance.create_dialog(sample)
@@ -77,39 +76,11 @@ def test_get_dialog_count(dao_type):
     count3 = instance.get_dialog_count()
     assert count3 == (count2 - 1), f"Wrong dialog count. Actual: {count3}. Expected: {count2 - 1}."
 
-'''
-@pytest.mark.parametrize(**test_params)
-def test_continue_dialog(dao_type):
-    instance : BaseDialogDAO = dao_type()
-
-    requests = ["lorem", "ipsum"]
-    quans = [("dolor", "sit")]
-    dialog = instance.create_dialog(sample)
-    instance.continue_dialog(dialog.dialog_id, requests, quans)
-
-    messages = instance.get_last_messages(dialog.dialog_id, None)
-    assert 2 == len(messages), "Dialog must contain two messages."
-    for i in range(len(messages)):
-        assert messages[i].content == requests[i], "Wrong message content."
-        assert messages[i].origin == DialogMessageOrigins.USER, "Wrong message origin."
-    subanswers = instance.get_subanswers(dialog.dialog_id, False)
-    for i in range(len(quans)):
-        assert (subanswers[i].question == quans[i][0]) and (subanswers[i].answer == quans[i][1]), "Wrong subanswer content."
-        assert subanswers[i].state == DialogSubanswerStates.NOT_EVALUATED, "Wrong message state."
-
-    with pytest.raises(DAOConflictException):
-        instance.continue_dialog(dialog.dialog_id, ["lorem"], [("ipsum", "dolor")])
-
-    instance.delete_dialog(dialog.dialog_id)
-    with pytest.raises(DAOObjectNotFoundException):
-        instance.continue_dialog(dialog.dialog_id, ["lorem"], [("ipsum", "dolor")])
-'''
-
 @pytest.mark.parametrize(**test_params)
 def test_get_last_messages(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.FINAL_REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW)
     dialog = instance.create_dialog(sample)
     requests = [DialogMessage(0, dialog.dialog_id, "lorem", DialogMessageOrigins.USER), DialogMessage(0, dialog.dialog_id, "ipsum", DialogMessageOrigins.SUPPORT)]
     assert 0 == len(instance.get_last_messages(dialog.dialog_id)), "Dialog must be empty."
@@ -133,34 +104,31 @@ def test_get_last_messages(dao_type):
 def test_get_subanswers(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.FINAL_REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW)
     dialog = instance.create_dialog(sample)
-    quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit", DialogSubanswerStates.CONFIRMED),
-             DialogSubanswer(0, dialog.dialog_id, "amet", "sit", DialogSubanswerStates.REPLACED)]
+    quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit"),
+             DialogSubanswer(0, dialog.dialog_id, "amet", "sit")]
     assert 0 == len(instance.get_subanswers(dialog.dialog_id)), "Dialog must be empty."
 
     instance.set_subanswers(dialog.dialog_id, quans)
     
-    subanswers = instance.get_subanswers(dialog.dialog_id, False)
+    subanswers = instance.get_subanswers(dialog.dialog_id)
     for i in range(len(quans)):
         quans[i].subans_id = subanswers[i].subans_id
         assert subanswers[i] == quans[i], "Wrong subanswer fields."
 
-    subanswers = instance.get_subanswers(dialog.dialog_id, True)
-    assert 0 == len(subanswers), "Evaluated answers must be removed."
-
     instance.delete_dialog(dialog.dialog_id)
     with pytest.raises(DAOObjectNotFoundException):
-        instance.get_subanswers(dialog.dialog_id, False)
+        instance.get_subanswers(dialog.dialog_id)
 
 @pytest.mark.parametrize(**test_params)
 def test_update_dialog(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.FINAL_REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW)
     dialog = instance.create_dialog(sample)
 
-    dialog.state = DialogStates.SUBANSWER_REVIEW
+    dialog.state = DialogStates.REVIEW
     instance.update_dialog(dialog)
     dialog2 = instance.get_dialog(dialog.dialog_id)
     assert dialog == dialog2, "New value must match the updated."
@@ -173,7 +141,7 @@ def test_update_dialog(dao_type):
 def test_add_messages(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.FINAL_REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW)
     dialog = instance.create_dialog(sample)
     requests = [DialogMessage(0, dialog.dialog_id, "lorem", DialogMessageOrigins.USER), DialogMessage(0, dialog.dialog_id, "ipsum", DialogMessageOrigins.SUPPORT)]
 
@@ -200,14 +168,14 @@ def test_add_messages(dao_type):
 def test_set_dialog_subanswers(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.FINAL_REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW)
     dialog = instance.create_dialog(sample)
-    quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit", DialogSubanswerStates.CONFIRMED),
-             DialogSubanswer(0, dialog.dialog_id, "amet", "sit", DialogSubanswerStates.REPLACED)]
+    quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit"),
+             DialogSubanswer(0, dialog.dialog_id, "amet", "sit")]
 
     instance.set_subanswers(dialog.dialog_id, quans)
     
-    subanswers = instance.get_subanswers(dialog.dialog_id, False)
+    subanswers = instance.get_subanswers(dialog.dialog_id)
     ids = set()
     for i in range(len(quans)):
         quans[i].subans_id = subanswers[i].subans_id
@@ -217,7 +185,7 @@ def test_set_dialog_subanswers(dao_type):
 
     quans.reverse()
     instance.set_subanswers(dialog.dialog_id, quans)
-    subanswers = instance.get_subanswers(dialog.dialog_id, False)
+    subanswers = instance.get_subanswers(dialog.dialog_id)
     for i in range(len(quans)):
         quans[i].subans_id = subanswers[i].subans_id
         assert subanswers[i] == quans[i], "Wrong subanswer fields."

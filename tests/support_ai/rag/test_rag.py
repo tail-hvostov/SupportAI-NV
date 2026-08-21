@@ -23,8 +23,8 @@ def test_ask_smoke(rag_mem_dial_empty_quan):
     response = rag.ask(options)
 
     final_dialog = rag.dialog_dao.get_dialog(dialog.dialog_id)
-    assert final_dialog.state == DialogStates.SUBANSWER_REVIEW, "Wrong dialog state."
-    assert response.dialog_state == RAGDialogStates.SUBANSWER_REVIEW, "Wrong dialog state in the response."
+    assert final_dialog.state == DialogStates.REVIEW, "Wrong dialog state."
+    assert response.dialog_state == RAGDialogStates.REVIEW, "Wrong dialog state in the response."
     assert response.dialog_id == dialog.dialog_id, "Dialog ids must be equal."
     assert len(response.subanswers) > 0, "Response must contain subanswers."
     last_messages = rag.dialog_dao.get_last_messages(dialog.dialog_id)
@@ -49,7 +49,7 @@ def test_ask_new_dialog(rag_mem_dial_empty_quan):
     assert (old_count + 1) == rag.dialog_dao.get_dialog_count(), "New dialog must have been created."
     
     dialog = rag.dialog_dao.get_dialog(response.dialog_id)
-    assert dialog.state == DialogStates.SUBANSWER_REVIEW, "Wrong dialog state."
+    assert dialog.state == DialogStates.REVIEW, "Wrong dialog state."
     assert len(response.subanswers) > 0, "Response must contain subanswers."
     last_messages = rag.dialog_dao.get_last_messages(dialog.dialog_id)
     assert len(last_messages) == 1, "Ask method must add new messages."
@@ -57,7 +57,7 @@ def test_ask_new_dialog(rag_mem_dial_empty_quan):
 def test_ask_conflict(rag_mem_dial_empty_quan):
     rag : RAG = rag_mem_dial_empty_quan
 
-    dialog = rag.dialog_dao.create_dialog(Dialog(0, DialogStates.FINAL_REVIEW))
+    dialog = rag.dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW))
     messages = [DialogMessage(0, dialog.dialog_id, "Не получается войти в eduroam.", DialogMessageOrigins.USER)]
     rag.dialog_dao.add_messages(dialog.dialog_id, messages)
     requests = ["Что-то всё равно не работает."]
@@ -69,7 +69,7 @@ def test_ask_conflict(rag_mem_dial_empty_quan):
 def test_ask_wrong_id(rag_mem_dial_empty_quan):
     rag : RAG = rag_mem_dial_empty_quan
 
-    dialog = rag.dialog_dao.create_dialog(Dialog(0, DialogStates.FINAL_REVIEW))
+    dialog = rag.dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW))
     rag.dialog_dao.delete_dialog(dialog.dialog_id)
     requests = ["Что-то всё равно не работает."]
     options = RAGAskOptions(dialog.dialog_id, requests)

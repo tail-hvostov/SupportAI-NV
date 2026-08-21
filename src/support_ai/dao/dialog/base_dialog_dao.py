@@ -66,7 +66,7 @@ class BaseDialogDAO(ABC):
         pass
 
     @abstractmethod
-    def get_subanswers(self, dialog_id : int, exclude_evaluated : bool = False) -> list[DialogSubanswer]:
+    def get_subanswers(self, dialog_id : int) -> list[DialogSubanswer]:
         """
         Возвращает промежуточные ответы диалога.
         """

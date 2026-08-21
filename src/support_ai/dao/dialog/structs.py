@@ -14,20 +14,12 @@ class DialogMessage:
 
 class DialogStates(int, Enum):
     AWAIT_REQUESTS = 0
-    SUBANSWER_REVIEW = 1
-    FINAL_REVIEW = 2
+    REVIEW = 1
 
 @dataclass
 class Dialog:
     dialog_id : int
     state : DialogStates
-
-class DialogSubanswerStates(int, Enum):
-    NOT_EVALUATED = 0
-    APPROVED = 1
-    REPLACED = 2
-    CONFIRMED = 3
-    REJECTED = 4
 
 @dataclass
 class DialogSubanswer:
@@ -35,4 +27,3 @@ class DialogSubanswer:
     dialog_id : int
     question : str
     answer : str
-    state : DialogSubanswerStates

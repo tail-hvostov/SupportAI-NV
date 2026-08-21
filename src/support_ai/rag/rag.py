@@ -7,7 +7,13 @@ import datetime
 import math
 from support_ai.dao.dao_exceptions import DAOObjectNotFoundException
 from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
-from support_ai.dao.dialog.structs import Dialog, DialogMessage, DialogMessageOrigins, DialogStates, DialogSubanswer, DialogSubanswerStates
+from support_ai.dao.dialog.structs import (
+    Dialog,
+    DialogMessage,
+    DialogMessageOrigins,
+    DialogStates,
+    DialogSubanswer
+)
 from support_ai.dao.quan.base_quan_dao import BaseQuanDAO
 from support_ai.dao.quan.structs import Quan, SignedQuan
 from support_ai.gitlab.base_loader import BaseGitlabLoader, GitlabLoaderException
@@ -259,7 +265,7 @@ class RAG:
             if dialog.state != DialogStates.AWAIT_REQUESTS:
                 raise ServiceConflictException("Dialog is not awaiting requests.")
 
-            dialog.state = DialogStates.SUBANSWER_REVIEW
+            dialog.state = DialogStates.REVIEW
             self.dialog_dao.update_dialog(dialog)
 
             subrequests = self.request_splitter.split_request(dialog.dialog_id, options.incoming_requests)
@@ -269,14 +275,14 @@ class RAG:
             subanswers : list[DialogSubanswer] = []
             for request in subrequests:
                 if request.clarify:
-                    subanswers.append(DialogSubanswer(0, dialog.dialog_id, request.text, self.config.clarify_response, DialogSubanswerStates.NOT_EVALUATED))
+                    subanswers.append(DialogSubanswer(0, dialog.dialog_id, request.text, self.config.clarify_response))
                 else:
                     reply = self.__answer_full_search(DialogQuan(request.text, "", QuestionIntents.SEARCH, None), [])
-                    subanswer = DialogSubanswer(0, dialog.dialog_id, request.text, reply.result.answer, DialogSubanswerStates.NOT_EVALUATED)
+                    subanswer = DialogSubanswer(0, dialog.dialog_id, request.text, reply.result.answer)
                     subanswers.append(subanswer)
             self.dialog_dao.set_subanswers(dialog.dialog_id, subanswers)
             
-            return RAGAskResponse(dialog.dialog_id, RAGDialogStates.SUBANSWER_REVIEW, [RAGAskSubanswer(ans.dialog_id, ans.question, ans.answer) for ans in subanswers])
+            return RAGAskResponse(dialog.dialog_id, RAGDialogStates.REVIEW, [RAGAskSubanswer(ans.dialog_id, ans.question, ans.answer) for ans in subanswers])
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
 

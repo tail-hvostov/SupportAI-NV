@@ -6,8 +6,7 @@ from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
 from support_ai.dao.dialog.structs import (
     Dialog,
     DialogMessage,
-    DialogSubanswer,
-    DialogSubanswerStates
+    DialogSubanswer
 )
 
 @dataclass
@@ -60,36 +59,11 @@ class MemDialogDAO(BaseDialogDAO):
             raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")
         self.dialogs.pop(dialog_id)
 
-    """
-    def continue_dialog(self, dialog_id : int, requests : list[str], quans : list[tuple[str, str]]) -> Dialog:
+    def get_subanswers(self, dialog_id : int) -> list[DialogSubanswer]:
         if dialog_id not in self.dialogs:
             raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")
         context  = self.dialogs[dialog_id]
-        if context.dialog.state != DialogStates.AWAIT_REQUESTS:
-            raise DAOConflictException("Dialog must wait for new requests.")
-        
-        context.dialog.state = DialogStates.SUBANSWER_REVIEW
-        for request in requests:
-            self.msg_counter += 1
-            context.conversation.append(DialogMessage(self.msg_counter, dialog_id, request, DialogMessageOrigins.USER))
-        subanswers = []
-        for quan in quans:
-            self.subans_counter += 1
-            subanswers.append(DialogSubanswer(self.subans_counter, dialog_id, quan[0], quan[1], DialogSubanswerStates.NOT_EVALUATED))
-        context.subanswers = subanswers
-        
-        return copy(context.dialog)
-    """
-
-    def get_subanswers(self, dialog_id : int, exclude_evaluated : bool = False) -> list[DialogSubanswer]:
-        if dialog_id not in self.dialogs:
-            raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")
-        context  = self.dialogs[dialog_id]
-
-        if exclude_evaluated:
-            return [copy(i) for i in context.subanswers if i.state == DialogSubanswerStates.NOT_EVALUATED]
-        else:
-            return deepcopy(context.subanswers)
+        return deepcopy(context.subanswers)
 
     def update_dialog(self, dialog : Dialog):
         if dialog.dialog_id not in self.dialogs:
