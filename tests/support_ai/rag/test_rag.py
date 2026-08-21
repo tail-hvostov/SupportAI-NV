@@ -107,7 +107,7 @@ def test_review_smoke_without_rating(rag_mem_dial_empty_quan):
     response = rag.review(options)
     assert response.dialog_id == dialog.dialog_id, "Dialog ids don't match."
     assert response.dialog_state == RAGDialogStates.AWAIT_ASKING, "Wrong dialog state in response."
-    assert response.full_answer == (f"{par1}\n{par2}"), "Full answer does not match the contents."
+    assert response.full_answer == (f"{par1}\n{par2}"), "Full answer does not match the content."
 
     dialog2 = dialog_dao.get_dialog(dialog.dialog_id)
     assert dialog2.state == DialogStates.AWAIT_REQUESTS, "Wrong dialog state."
@@ -115,3 +115,26 @@ def test_review_smoke_without_rating(rag_mem_dial_empty_quan):
     messages = dialog_dao.get_last_messages(dialog.dialog_id)
     assert 2 == len(messages), "There must be 2 messages."
     assert response.full_answer == messages[-1].content
+
+def test_review_full_answer_order(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    par1 = "Используйте логин в " \
+           "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+           "билета, и пароль от ИИС."
+    par2 = "Используйте настройки Wi-Fi как на фото."
+    par3 = "Чтобы войти в СЭО, сбросьте пароль."
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, "Как войти в eduroam? И ещё я не могу войти в СЭО.", DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3), DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    subans_ids = [i.subans_id for i in dialog_dao.get_subanswers(dialog.dialog_id)]
+
+    options = RAGReviewOptions(dialog.dialog_id, False,
+                               [RAGReviewParagraph(par2),
+                                RAGReviewSubanswer(subans_ids[1], None, None, RAGReviewSubanswerMark.APPROVED),
+                                RAGReviewParagraph(par2),
+                                RAGReviewSubanswer(subans_ids[0], None, None, RAGReviewSubanswerMark.CONFIRMED)])
+    response = rag.review(options)
+    assert response.full_answer == (f"{par2}\n{par1}\n{par2}\n{par3}"), "Full answer does not match the content."
