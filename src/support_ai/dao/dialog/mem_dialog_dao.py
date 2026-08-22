@@ -82,6 +82,13 @@ class MemDialogDAO(BaseDialogDAO):
             msg.msg_id = self.msg_counter
         context.conversation.extend(extension)
 
+    def pop_messages(self, dialog_id : int, count : int):
+        if dialog_id not in self.dialogs:
+            raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")
+        context  = self.dialogs[dialog_id]
+        conversation = context.conversation
+        context.conversation = conversation[count:] if count >= len(conversation) else conversation[:-count]
+
     def set_subanswers(self, dialog_id : int, subanswers : list[DialogSubanswer]):
         if dialog_id not in self.dialogs:
             raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")

@@ -284,7 +284,7 @@ class RAG:
         """
         try:
             if options.dialog_id is None:
-                dialog = self.dialog_dao.create_dialog(Dialog(0, DialogStates.AWAIT_REQUESTS))
+                dialog = self.dialog_dao.create_dialog(Dialog(0, DialogStates.AWAIT_REQUESTS, 0))
             else:
                 dialog = self.dialog_dao.get_dialog(options.dialog_id)
 
@@ -292,6 +292,7 @@ class RAG:
                 raise ServiceConflictException("This dialog is not awaiting requests.")
 
             dialog.state = DialogStates.REVIEW
+            dialog.msg_stack = len(options.incoming_requests)
             self.dialog_dao.update_dialog(dialog)
 
             subrequests = self.request_splitter.split_request(dialog.dialog_id, options.incoming_requests)
@@ -331,6 +332,7 @@ class RAG:
 
             subanswer_map = {subans.subans_id: subans for subans in subanswers}
             dialog.state = DialogStates.AWAIT_REQUESTS
+            dialog.msg_stack = 0
             self.dialog_dao.update_dialog(dialog)
 
             full_answer = ""
@@ -389,6 +391,23 @@ class RAG:
 
             new_messages = [DialogMessage(0, dialog.dialog_id, i.content, RAG.__dialog_message_origin_to_inner(i.origin)) for i in options.messages]
             self.dialog_dao.add_messages(dialog.dialog_id, new_messages)
+        except DAOObjectNotFoundException as e:
+            raise ServiceObjectNotFoundException(e.message)
+
+    def reset_dialog(self, dialog_id : int):
+        """
+        Метод для сброса диалога в состояние AWAIT_ASKING из любого другого.
+        Метод откатывает промежуточные ответы и сообщения, добавленные ask.
+        """
+        try:
+            dialog = self.dialog_dao.get_dialog(dialog_id)
+            if dialog.state != DialogStates.AWAIT_REQUESTS:
+                self.dialog_dao.set_subanswers(dialog_id, [])
+                self.dialog_dao.pop_messages(dialog_id, dialog.msg_stack)
+                
+                dialog.state = DialogStates.AWAIT_REQUESTS
+                dialog.msg_stack = 0
+                self.dialog_dao.update_dialog(dialog)
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
     

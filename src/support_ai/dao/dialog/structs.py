@@ -20,6 +20,7 @@ class DialogStates(int, Enum):
 class Dialog:
     dialog_id : int
     state : DialogStates
+    msg_stack : int
 
 @dataclass
 class DialogSubanswer:

@@ -66,6 +66,13 @@ class BaseDialogDAO(ABC):
         pass
 
     @abstractmethod
+    def pop_messages(self, dialog_id : int, count : int):
+        """
+        Удаляет несколько последних сообщений из диалога.
+        """
+        pass
+
+    @abstractmethod
     def get_subanswers(self, dialog_id : int) -> list[DialogSubanswer]:
         """
         Возвращает промежуточные ответы диалога.

@@ -24,7 +24,7 @@ test_params = {
 def test_create_dialog(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW, 4)
     old_count = instance.get_dialog_count()
     dialog = instance.create_dialog(sample)
     new_count = instance.get_dialog_count()
@@ -34,6 +34,7 @@ def test_create_dialog(dao_type):
     assert 1 == (new_count - old_count), f"Create dialog must create 1 dialog. Actual count: {new_count}. Expected: {old_count + 1}."
     assert len(instance.get_last_messages(dialog.dialog_id, None)) == 0, "New dialog must not have messages."
     assert len(instance.get_subanswers(dialog.dialog_id)) == 0, "New dialog must not have subanswers."
+    assert 4 == dialog.msg_stack, "msg_stack must be 4."
 
     dialog2 = instance.create_dialog(sample)
     assert dialog.dialog_id != dialog2.dialog_id, "Dialog ids must be different."
@@ -42,7 +43,7 @@ def test_create_dialog(dao_type):
 def test_get_dialog(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW, 4)
     dialog = instance.create_dialog(sample)
     dialog2 = instance.get_dialog(dialog.dialog_id)
     assert dialog == dialog2, "Value from get_dialog must match the original one."
@@ -55,7 +56,7 @@ def test_get_dialog(dao_type):
 def test_delete_dialog(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW, 5)
     dialog = instance.create_dialog(sample)
     instance.delete_dialog(dialog.dialog_id)
     with pytest.raises(DAOObjectNotFoundException):
@@ -65,7 +66,7 @@ def test_delete_dialog(dao_type):
 def test_get_dialog_count(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW, 2)
     count1 = instance.get_dialog_count()
     dialog1 = instance.create_dialog(sample)
     instance.create_dialog(sample)
@@ -80,7 +81,7 @@ def test_get_dialog_count(dao_type):
 def test_get_last_messages(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW, 4)
     dialog = instance.create_dialog(sample)
     requests = [DialogMessage(0, dialog.dialog_id, "lorem", DialogMessageOrigins.USER), DialogMessage(0, dialog.dialog_id, "ipsum", DialogMessageOrigins.SUPPORT)]
     assert 0 == len(instance.get_last_messages(dialog.dialog_id)), "Dialog must be empty."
@@ -104,7 +105,7 @@ def test_get_last_messages(dao_type):
 def test_get_subanswers(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW, 6)
     dialog = instance.create_dialog(sample)
     quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit"),
              DialogSubanswer(0, dialog.dialog_id, "amet", "sit")]
@@ -125,10 +126,11 @@ def test_get_subanswers(dao_type):
 def test_update_dialog(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW, 1)
     dialog = instance.create_dialog(sample)
 
     dialog.state = DialogStates.REVIEW
+    dialog.msg_stack = 5
     instance.update_dialog(dialog)
     dialog2 = instance.get_dialog(dialog.dialog_id)
     assert dialog == dialog2, "New value must match the updated."
@@ -141,9 +143,10 @@ def test_update_dialog(dao_type):
 def test_add_messages(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW, 2)
     dialog = instance.create_dialog(sample)
-    requests = [DialogMessage(0, dialog.dialog_id, "lorem", DialogMessageOrigins.USER), DialogMessage(0, dialog.dialog_id, "ipsum", DialogMessageOrigins.SUPPORT)]
+    requests = [DialogMessage(0, dialog.dialog_id, "lorem", DialogMessageOrigins.USER),
+                DialogMessage(0, dialog.dialog_id, "ipsum", DialogMessageOrigins.SUPPORT)]
 
     instance.add_messages(dialog.dialog_id, requests)
 
@@ -168,7 +171,7 @@ def test_add_messages(dao_type):
 def test_set_dialog_subanswers(dao_type):
     instance : BaseDialogDAO = dao_type()
 
-    sample = Dialog(0, DialogStates.REVIEW)
+    sample = Dialog(0, DialogStates.REVIEW, 4)
     dialog = instance.create_dialog(sample)
     quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit"),
              DialogSubanswer(0, dialog.dialog_id, "amet", "sit")]
@@ -193,3 +196,22 @@ def test_set_dialog_subanswers(dao_type):
     instance.delete_dialog(dialog.dialog_id)
     with pytest.raises(DAOObjectNotFoundException):
         instance.set_subanswers(dialog.dialog_id, quans)
+
+@pytest.mark.parametrize(**test_params)
+def test_pop_messages(dao_type):
+    instance : BaseDialogDAO = dao_type()
+    
+    sample = Dialog(0, DialogStates.REVIEW, 2)
+    dialog = instance.create_dialog(sample)
+    requests = [DialogMessage(0, dialog.dialog_id, "lorem", DialogMessageOrigins.USER),
+                DialogMessage(0, dialog.dialog_id, "ipsum", DialogMessageOrigins.SUPPORT)]
+    instance.add_messages(dialog.dialog_id, requests)
+
+    instance.pop_messages(dialog.dialog_id, 3)
+    assert 0 == len(instance.get_last_messages(dialog.dialog_id)), "Conversation must be empty."
+
+    instance.add_messages(dialog.dialog_id, requests)
+    instance.pop_messages(dialog.dialog_id, 1)
+    messages = instance.get_last_messages(dialog.dialog_id)
+    assert 1 == len(messages), "There must be one message."
+    assert messages[0].content == "lorem"
