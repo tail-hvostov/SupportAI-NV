@@ -29,6 +29,7 @@ from support_ai.rag.dtos import (
     RAGAskResponse,
     RAGDialogMessage,
     RAGDialogMessageOrigins,
+    RAGPushMessagesOptions,
     RAGQueryDialogOptions,
     RAGQueryDialogResponse,
     RAGSubanswer,
@@ -253,6 +254,10 @@ class RAG:
     @staticmethod
     def __dialog_message_origin_to_outer(origin : DialogMessageOrigins) -> RAGDialogMessageOrigins:
         return RAGDialogMessageOrigins.USER if origin == DialogMessageOrigins.USER else RAGDialogMessageOrigins.SUPPORT
+
+    @staticmethod
+    def __dialog_message_origin_to_inner(origin : RAGDialogMessageOrigins) -> DialogMessageOrigins:
+        return DialogMessageOrigins.USER if origin == RAGDialogMessageOrigins.USER else DialogMessageOrigins.SUPPORT
     
     def get_answer(self, question : str, session : RAGDialogSession) -> RAGChatReply:
         """
@@ -275,7 +280,7 @@ class RAG:
     def ask(self, options : RAGAskOptions) -> RAGAskResponse:
         """
         Метод, принимающий новые запросы от пользователя в указанном диалоге.
-        Переводит диалог из состояния AWAIT_REQUESTS в SUBANSWER_REVIEW.
+        Переводит диалог из состояния AWAIT_ASKING в SUBANSWER_REVIEW.
         """
         try:
             if options.dialog_id is None:
@@ -369,6 +374,21 @@ class RAG:
                     messages = []
 
             return RAGQueryDialogResponse(options.dialog_id, dialog_state, subanswers, messages)
+        except DAOObjectNotFoundException as e:
+            raise ServiceObjectNotFoundException(e.message)
+
+    def push_messages(self, options : RAGPushMessagesOptions):
+        """
+        Метод для добавления сообщения в диалог.
+        Диалог должен быть в состоянии AWAIT_ASKING.
+        """
+        try:
+            dialog = self.dialog_dao.get_dialog(options.dialog_id)
+            if dialog.state != DialogStates.AWAIT_REQUESTS:
+                raise ServiceConflictException("Dialog must await new requests.")
+
+            new_messages = [DialogMessage(0, dialog.dialog_id, i.content, RAG.__dialog_message_origin_to_inner(i.origin)) for i in options.messages]
+            self.dialog_dao.add_messages(dialog.dialog_id, new_messages)
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
     

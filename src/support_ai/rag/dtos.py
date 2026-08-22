@@ -49,7 +49,7 @@ class RAGReviewSubanswer:
 
 @dataclass
 class RAGReviewParagraph:
-    text : str
+    text : str = Field(description="Содержимое дополнительного блока текста.")
 
 @dataclass
 class RAGReviewOptions:
@@ -92,8 +92,8 @@ class RAGDialogMessageOrigins(str, Enum):
 
 @dataclass
 class RAGDialogMessage:
-    content : str
-    origin : RAGDialogMessageOrigins
+    content : str = Field(description="Содержимое сообщения.")
+    origin : RAGDialogMessageOrigins = Field(description="Автор сообщения.")
 
 @dataclass
 class RAGQueryDialogResponse:
@@ -101,3 +101,8 @@ class RAGQueryDialogResponse:
     dialog_state : RAGDialogStates = Field(description="Текущее состояние диалога.")
     subanswers : list[RAGSubanswer] | None = Field(description="Список промежуточных ответов. Отсутствует, если промежуточные ответы не запрашивались или не должны существовать.")
     messages : list[RAGDialogMessage] | None = Field(description="Список сообщений в порядке их получения. Отсутствует, если сообщения не запрашивались.")
+
+@dataclass
+class RAGPushMessagesOptions:
+    dialog_id : int = Field(description="id диалога.")
+    messages : list[RAGDialogMessage] = Field(description="Список новых сообщений.", min_length=1)

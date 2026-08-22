@@ -10,7 +10,9 @@ from support_ai.dao.dialog.structs import (
 )
 from support_ai.rag.dtos import (
     RAGAskOptions,
+    RAGDialogMessage,
     RAGDialogMessageOrigins,
+    RAGPushMessagesOptions,
     RAGQueryDialogOptions,
     RAGSubanswer,
     RAGDialogStates,
@@ -338,3 +340,57 @@ def test_query_dialog_wrong_dialog_id(rag_mem_dial_empty_quan):
     options = RAGQueryDialogOptions(dialog.dialog_id, True, None, True)
     with pytest.raises(ServiceObjectNotFoundException):
         rag.query_dialog(options)
+
+def test_push_messages_smoke(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    msg1 = "Как войти в eduroam?"
+    msg2 = "Хз, честно"
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.AWAIT_REQUESTS))
+    options = RAGPushMessagesOptions(dialog.dialog_id, [RAGDialogMessage(msg1, RAGDialogMessageOrigins.USER),
+                                                        RAGDialogMessage(msg2, RAGDialogMessageOrigins.SUPPORT)])
+    rag.push_messages(options)
+
+    messages = dialog_dao.get_last_messages(dialog.dialog_id, None)
+    assert len(messages) == 2, "There must be two messages."
+    assert (messages[0].content == msg1) and (messages[1].content == msg2)
+    assert (messages[0].origin == DialogMessageOrigins.USER) and (messages[1].origin == DialogMessageOrigins.SUPPORT)
+
+def test_push_messages_wrong_id(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    msg1 = "Как войти в eduroam?"
+    msg2 = "Хз, честно"
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.AWAIT_REQUESTS))
+    dialog_dao.delete_dialog(dialog.dialog_id)
+    options = RAGPushMessagesOptions(dialog.dialog_id, [RAGDialogMessage(msg1, RAGDialogMessageOrigins.USER),
+                                                        RAGDialogMessage(msg2, RAGDialogMessageOrigins.SUPPORT)])
+
+    with pytest.raises(ServiceObjectNotFoundException):
+        rag.push_messages(options)
+
+def test_push_messages_wrong_state(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    msg1 = "Как войти в eduroam?"
+    msg2 = "Хз, честно"
+    par1 = "Используйте логин в " \
+                       "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+                       "билета, и пароль от ИИС."
+    par3 = "Чтобы войти в СЭО, сбросьте пароль."
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg1, DialogMessageOrigins.USER),
+                                               DialogMessage(0, dialog.dialog_id, msg2, DialogMessageOrigins.SUPPORT)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3),
+                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    options = RAGPushMessagesOptions(dialog.dialog_id, [RAGDialogMessage(msg1, RAGDialogMessageOrigins.USER),
+                                                        RAGDialogMessage(msg2, RAGDialogMessageOrigins.SUPPORT)])
+
+    with pytest.raises(ServiceConflictException):
+        rag.push_messages(options)
