@@ -1,9 +1,9 @@
 from enum import Enum
 from pydantic.dataclasses import dataclass
 
-class DialogMessageOrigins(str, Enum):
-    SUPPORT = "SUPPORT"
-    USER = "USER"
+class DialogMessageOrigins(int, Enum):
+    SUPPORT = 0
+    USER = 1
 
 @dataclass
 class DialogMessage:

@@ -8,7 +8,7 @@ class RAGAskOptions:
     incoming_requests : list[str] = Field(min_length=1, description="Список новых сообщений пользователя.")
 
 @dataclass
-class RAGAskSubanswer:
+class RAGSubanswer:
     subans_id : int = Field(description="id промежуточного ответа.")
     question : str = Field(description="Выделенный вопрос (запрос) пользователя.")
     answer : str = Field(description="Предлагаемый ответ на вопрос.")
@@ -23,7 +23,7 @@ class RAGDialogStates(str, Enum):
 class RAGAskResponse:
     dialog_id : int = Field(description="id диалога.")
     dialog_state : RAGDialogStates = Field(description="Текущее состояние диалога.")
-    subanswers : list[RAGAskSubanswer] = Field(description="Список промежуточных ответов.")
+    subanswers : list[RAGSubanswer] = Field(description="Список промежуточных ответов.")
 
 class RAGReviewSubanswerMark(str, Enum):
     APPROVED = "approved"
@@ -78,3 +78,26 @@ class RAGReviewResponse:
     dialog_id : int = Field(description="id диалога.")
     dialog_state : RAGDialogStates = Field(description="Текущее состояние диалога.")
     full_answer : str = Field(description="Полный ответ на исходный запрос.")
+
+@dataclass
+class RAGQueryDialogOptions:
+    dialog_id : int = Field(description="id диалога.")
+    include_messages : bool = Field(default=False, description="Флаг, говорящий о том, нужно ли включать сообщения в вывод.")
+    message_count : int | None = Field(default=None, description="Количество возвращаемых сообщений. Пустое значение означает, что нужно включить все сообщения.", ge=0)
+    include_subanswers : bool = Field(default=False, description="Флаг, говорящий о том, нужно ли включать промежуточные ответы в вывод.")
+
+class RAGDialogMessageOrigins(str, Enum):
+    SUPPORT = "SUPPORT"
+    USER = "USER"
+
+@dataclass
+class RAGDialogMessage:
+    content : str
+    origin : RAGDialogMessageOrigins
+
+@dataclass
+class RAGQueryDialogResponse:
+    dialog_id : int = Field(description="id диалога.")
+    dialog_state : RAGDialogStates = Field(description="Текущее состояние диалога.")
+    subanswers : list[RAGSubanswer] | None = Field(description="Список промежуточных ответов. Отсутствует, если промежуточные ответы не запрашивались или не должны существовать.")
+    messages : list[RAGDialogMessage] | None = Field(description="Список сообщений в порядке их получения. Отсутствует, если сообщения не запрашивались.")

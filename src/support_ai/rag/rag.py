@@ -27,7 +27,11 @@ from support_ai.rag.context import get_context, get_context_to_update
 from support_ai.rag.dtos import (
     RAGAskOptions,
     RAGAskResponse,
-    RAGAskSubanswer,
+    RAGDialogMessage,
+    RAGDialogMessageOrigins,
+    RAGQueryDialogOptions,
+    RAGQueryDialogResponse,
+    RAGSubanswer,
     RAGDialogStates,
     RAGReviewOptions,
     RAGReviewParagraph,
@@ -241,6 +245,14 @@ class RAG:
         similar_ans = self.__rerate_similar_answers(similar_ans)
         similar_ans = similar_ans[:self.config.get_top_limit]
         return self.__make_chat_reply(proto_result, history, similar_ans)
+
+    @staticmethod
+    def __dialog_state_to_outer(state : DialogStates) -> RAGDialogStates:
+        return RAGDialogStates.AWAIT_ASKING if state == DialogStates.AWAIT_REQUESTS else RAGDialogStates.REVIEW
+
+    @staticmethod
+    def __dialog_message_origin_to_outer(origin : DialogMessageOrigins) -> RAGDialogMessageOrigins:
+        return RAGDialogMessageOrigins.USER if origin == DialogMessageOrigins.USER else RAGDialogMessageOrigins.SUPPORT
     
     def get_answer(self, question : str, session : RAGDialogSession) -> RAGChatReply:
         """
@@ -291,7 +303,7 @@ class RAG:
                     subanswers.append(subanswer)
             self.dialog_dao.set_subanswers(dialog.dialog_id, subanswers)
             
-            return RAGAskResponse(dialog.dialog_id, RAGDialogStates.REVIEW, [RAGAskSubanswer(ans.dialog_id, ans.question, ans.answer) for ans in subanswers])
+            return RAGAskResponse(dialog.dialog_id, RAGDialogStates.REVIEW, [RAGSubanswer(ans.dialog_id, ans.question, ans.answer) for ans in subanswers])
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
 
@@ -332,6 +344,31 @@ class RAG:
             self.dialog_dao.add_messages(options.dialog_id, [DialogMessage(0, options.dialog_id, full_answer, DialogMessageOrigins.SUPPORT)])
             self.dialog_dao.set_subanswers(dialog.dialog_id, [])
             return RAGReviewResponse(options.dialog_id, RAGDialogStates.AWAIT_ASKING, full_answer)
+        except DAOObjectNotFoundException as e:
+            raise ServiceObjectNotFoundException(e.message)
+
+    def query_dialog(self, options : RAGQueryDialogOptions) -> RAGQueryDialogResponse:
+        """
+        Метод для проверки состояния диалога.
+        """
+        try:
+            dialog = self.dialog_dao.get_dialog(options.dialog_id)
+            dialog_state = RAG.__dialog_state_to_outer(dialog.state)
+
+            subanswers = None
+            if options.include_subanswers and (dialog.state == DialogStates.REVIEW):
+                raw_subanswers = self.dialog_dao.get_subanswers(dialog.dialog_id)
+                subanswers = [RAGSubanswer(i.subans_id, i.question, i.answer) for i in raw_subanswers]
+
+            messages = None
+            if options.include_messages:
+                if (options.message_count is None) or (options.message_count > 0):
+                    messages = [RAGDialogMessage(i.content, RAG.__dialog_message_origin_to_outer(i.origin))
+                                for i in self.dialog_dao.get_last_messages(options.dialog_id, options.message_count)]
+                else:
+                    messages = []
+
+            return RAGQueryDialogResponse(options.dialog_id, dialog_state, subanswers, messages)
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
     

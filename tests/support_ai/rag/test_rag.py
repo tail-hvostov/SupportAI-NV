@@ -10,7 +10,9 @@ from support_ai.dao.dialog.structs import (
 )
 from support_ai.rag.dtos import (
     RAGAskOptions,
-    RAGAskSubanswer,
+    RAGDialogMessageOrigins,
+    RAGQueryDialogOptions,
+    RAGSubanswer,
     RAGDialogStates,
     RAGReviewOptions,
     RAGReviewParagraph,
@@ -42,7 +44,7 @@ def test_ask_smoke(rag_mem_dial_empty_quan):
     assert last_messages[-1].content == requests[-1]
     db_subans = rag.dialog_dao.get_subanswers(dialog.dialog_id)
     assert len(db_subans) == len(response.subanswers), "Response subanswers list does not math the database."
-    db_subans = [RAGAskSubanswer(item.subans_id, item.question, item.answer) for item in db_subans]
+    db_subans = [RAGSubanswer(item.subans_id, item.question, item.answer) for item in db_subans]
     db_subans.sort(key=lambda x: x.subans_id)
     rs_subans = copy(response.subanswers)
     rs_subans.sort(key=lambda x: x.subans_id)
@@ -222,3 +224,117 @@ def test_review_wrong_subanswer_id(rag_mem_dial_empty_quan):
                                 RAGReviewParagraph(par2)])
     with pytest.raises(ServiceConflictException):
         rag.review(options)
+
+def test_query_dialog_smoke(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    par1 = "Используйте логин в " \
+                   "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+                   "билета, и пароль от ИИС."
+    par3 = "Чтобы войти в СЭО, сбросьте пароль."
+    msg1 = "Как войти в eduroam? И ещё я не могу войти в СЭО."
+    msg2 = "Ожидайте ответа."
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg1, DialogMessageOrigins.USER),
+                                               DialogMessage(0, dialog.dialog_id, msg2, DialogMessageOrigins.SUPPORT)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3),
+                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+
+    options = RAGQueryDialogOptions(dialog.dialog_id, True, None, True)
+    response = rag.query_dialog(options)
+
+    assert response.dialog_id == dialog.dialog_id, "Wrong dialog id."
+    assert response.dialog_state == RAGDialogStates.REVIEW
+    assert len(response.messages if response.messages is not None else []) == 2, "There must be two messages."
+    assert len(response.subanswers if response.subanswers is not None else []) == 2, "There must be two subanswers."
+    assert (response.messages[0].content == msg1) and (response.messages[1].content == msg2), "Wrong messages' content."
+    assert (response.messages[0].origin == RAGDialogMessageOrigins.USER) and (response.messages[1].origin == RAGDialogMessageOrigins.SUPPORT), "Wrong message types."
+
+    raw_subans = dialog_dao.get_subanswers(dialog.dialog_id)
+    raw_subans.sort(key=lambda x: x.subans_id)
+    db_subans = [RAGSubanswer(i.subans_id, i.question, i.answer) for i in raw_subans]
+    response.subanswers.sort(key=lambda x: x.subans_id)
+    for a, b in zip(response.subanswers, db_subans): # pyright: ignore[reportArgumentType]
+        assert a == b, "Subanswers' properties are wrong."
+
+def test_query_dialog_subanswer_response(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    par1 = "Используйте логин в " \
+                   "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+                   "билета, и пароль от ИИС."
+    par3 = "Чтобы войти в СЭО, сбросьте пароль."
+    msg1 = "Как войти в eduroam? И ещё я не могу войти в СЭО."
+    msg2 = "Ожидайте ответа."
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg1, DialogMessageOrigins.USER),
+                                               DialogMessage(0, dialog.dialog_id, msg2, DialogMessageOrigins.SUPPORT)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3),
+                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+
+    options = RAGQueryDialogOptions(dialog.dialog_id, True, None, True)
+    response = rag.query_dialog(options)
+
+    assert len(response.subanswers if response.subanswers is not None else []) == 2, "There must be two subanswers."
+    raw_subans = dialog_dao.get_subanswers(dialog.dialog_id)
+    raw_subans.sort(key=lambda x: x.subans_id)
+    db_subans = [RAGSubanswer(i.subans_id, i.question, i.answer) for i in raw_subans]
+    response.subanswers.sort(key=lambda x: x.subans_id)
+    for a, b in zip(response.subanswers, db_subans): # pyright: ignore[reportArgumentType]
+        assert a == b, "Subanswers' properties are wrong."
+
+    options.include_subanswers = False
+    response = rag.query_dialog(options)
+    assert response.subanswers is None, "There should not be subanswers."
+
+    options.include_subanswers = True
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.AWAIT_REQUESTS))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg1, DialogMessageOrigins.USER)])
+    options.dialog_id = dialog.dialog_id
+    response = rag.query_dialog(options)
+    assert response.subanswers is None, "There should not be subanswers."
+
+def test_query_dialog_msg_response(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    par1 = "Используйте логин в " \
+                   "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+                   "билета, и пароль от ИИС."
+    par3 = "Чтобы войти в СЭО, сбросьте пароль."
+    msg1 = "Как войти в eduroam? И ещё я не могу войти в СЭО."
+    msg2 = "Ожидайте ответа."
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg1, DialogMessageOrigins.USER),
+                                               DialogMessage(0, dialog.dialog_id, msg2, DialogMessageOrigins.SUPPORT)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3),
+                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+
+    options = RAGQueryDialogOptions(dialog.dialog_id, True, None, True)
+    response = rag.query_dialog(options)
+
+    assert len(response.messages if response.messages is not None else []) == 2, "There must be two messages."
+    assert (response.messages[0].content == msg1) and (response.messages[1].content == msg2), "Wrong messages' content."
+    assert (response.messages[0].origin == RAGDialogMessageOrigins.USER) and (response.messages[1].origin == RAGDialogMessageOrigins.SUPPORT), "Wrong message types."
+
+    options.message_count = 1
+    response2 = rag.query_dialog(options)
+    assert len(response2.messages if response2.messages is not None else []) == 1, "There must be one message."
+    assert response2.messages[0] == response.messages[1]
+
+    options.include_messages = False
+    response3 = rag.query_dialog(options)
+    assert response3.messages is None, "There must not be messages."
+
+def test_query_dialog_wrong_dialog_id(rag_mem_dial_empty_quan):
+    rag : RAG = rag_mem_dial_empty_quan
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW))
+    dialog_dao.delete_dialog(dialog.dialog_id)
+
+    options = RAGQueryDialogOptions(dialog.dialog_id, True, None, True)
+    with pytest.raises(ServiceObjectNotFoundException):
+        rag.query_dialog(options)
