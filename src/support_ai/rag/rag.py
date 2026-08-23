@@ -185,7 +185,7 @@ class RAG:
                 return history[i:]
         return history
     
-    def __make_chat_reply(self, proto_result : DialogQuan, history : list[DialogQuan], similar_ans : list[SignedQuan]) -> RAGChatReply:
+    def __make_chat_reply(self, proto_result : DialogQuan, similar_ans : list[SignedQuan]) -> RAGChatReply:
         """
         Генерирует ответ на запрос либо возвращает стандартный,
         если нет похожих вопросов-ответов.
@@ -206,7 +206,7 @@ class RAG:
             similar_quans.append(ans.quan)
             print(ans, end="\n\n")
 
-        context = get_context(similar_quans, history)
+        context = get_context(similar_quans)
         answer = self.generator.generate_text(self.sys_prompt, context, question, self.stop_words_collection)
         result.answer = answer
         return RAGChatReply(
@@ -239,13 +239,13 @@ class RAG:
             return sorted(similar_ans, key=lambda x: x.score, reverse=True)
         return similar_ans
     
-    def __answer_full_search(self, proto_result : DialogQuan, history : list[DialogQuan]) -> RAGChatReply:
+    def __answer_full_search(self, proto_result : DialogQuan) -> RAGChatReply:
         question = proto_result.extended_question if proto_result.extended_question is not None else proto_result.question
         similar_ans = self.__retrieve_similar_answers(question)
         similar_ans = self.__rerank_similar_answers(question, similar_ans)
         similar_ans = self.__rerate_similar_answers(similar_ans)
         similar_ans = similar_ans[:self.config.get_top_limit]
-        return self.__make_chat_reply(proto_result, history, similar_ans)
+        return self.__make_chat_reply(proto_result, similar_ans)
 
     @staticmethod
     def __dialog_state_to_outer(state : DialogStates) -> RAGDialogStates:
@@ -259,10 +259,7 @@ class RAG:
     def __dialog_message_origin_to_inner(origin : RAGDialogMessageOrigins) -> DialogMessageOrigins:
         return DialogMessageOrigins.USER if origin == RAGDialogMessageOrigins.USER else DialogMessageOrigins.SUPPORT
     
-    def get_answer(self, question : str, session : RAGDialogSession) -> RAGChatReply:
-        """
-        Метод, который принимает вопрос от пользователя и генерирует ответ для него.
-        """
+    def __get_answer(self, question : str, session : RAGDialogSession) -> RAGChatReply:
         actual_history = self.__extract_actual_history(session.history)
         result = self.intent_resolver.discover_question_intent(question, actual_history)
         print(f"Обнаружен интент: {result.question_intent}.")
@@ -270,12 +267,12 @@ class RAG:
         #Квен ещё предлагал делать "якорные" id, но я себя таким не утруждал
         match result.question_intent:
             case QuestionIntents.SEARCH:
-                return self.__answer_full_search(result, [])
+                return self.__answer_full_search(result)
             case QuestionIntents.FOLLOWUP:
-                return self.__answer_full_search(result, actual_history)
+                return self.__answer_full_search(result)
             case QuestionIntents.REGENERATE:
                 similar_ans = self.quan_dao.search_by_ids(session.prev_ids)
-                return self.__make_chat_reply(result, actual_history, similar_ans)
+                return self.__make_chat_reply(result, similar_ans)
 
     def ask(self, options : RAGAskOptions) -> RAGAskResponse:
         """
@@ -304,7 +301,7 @@ class RAG:
                 if request.clarify:
                     subanswers.append(DialogSubanswer(0, dialog.dialog_id, request.text, self.config.clarify_response))
                 else:
-                    reply = self.__answer_full_search(DialogQuan(request.text, "", QuestionIntents.SEARCH, None), [])
+                    reply = self.__answer_full_search(DialogQuan(request.text, "", QuestionIntents.SEARCH, None))
                     subanswer = DialogSubanswer(0, dialog.dialog_id, request.text, reply.result.answer)
                     subanswers.append(subanswer)
             self.dialog_dao.set_subanswers(dialog.dialog_id, subanswers)
@@ -534,10 +531,10 @@ class RAG:
             is_positive=True
         )
     
-    def __regenerate_with_shift(self, prev_result : DialogQuan, history : list[DialogQuan], prev_ids : list[str]) -> RAGChatReply:
+    def __regenerate_with_shift(self, prev_result : DialogQuan, prev_ids : list[str]) -> RAGChatReply:
         db_quans = self.quan_dao.search_by_ids(prev_ids)
         db_quans = db_quans[1:] + db_quans[:1]
-        return self.__make_chat_reply(prev_result, history, db_quans)
+        return self.__make_chat_reply(prev_result, db_quans)
     
     def regenerate_answer(self, options : RAGRegenerationOptions) -> RAGChatReply:
         match options.strategy:
@@ -548,9 +545,9 @@ class RAG:
                     degradation=self.config.regeneration_fine_degradation,
                     is_positive=False
                 )
-                result = self.get_answer(options.prev_result.question, options)
+                result = self.__get_answer(options.prev_result.question, options)
             case RAGRegenerationStrategies.SHIFT:
-                result = self.__regenerate_with_shift(options.prev_result, options.history, options.prev_ids)
+                result = self.__regenerate_with_shift(options.prev_result, options.prev_ids)
             case _:
                 raise ServiceNotImplementedException(f"Strategy \"{options.strategy}\" is not implemented.") # pyright: ignore[reportUnreachable]
         result.attempt = options.attempt + 1

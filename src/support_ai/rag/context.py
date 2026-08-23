@@ -1,21 +1,13 @@
 from support_ai.dao.quan.structs import Quan
-from support_ai.structs.dialog_quan import DialogQuan
 
-def get_context(similar_quans : list[Quan], history: list[DialogQuan]) -> str:
+def get_context(similar_quans : list[Quan]) -> str:
     """
     Функция создания контекста, на основе которого будет проходить генерация ответа для пользователя.
     Контекст содеражит в себе историю сообщений, а также похожие вопросы с ответами.
     Возвращает контекст, который пойдет на вход модели.
     prompt - текстовое описание контекста (промпта).
     """
-    prompt = "Контекст:\n"
-    if history:
-        prompt += "История сообщений:\n"
-        for quan in history:
-            prompt += quan.question + "\n" + quan.answer + "\n"
-            
-    prompt += f"""Похожие вопросы и ответы на них:
-    """
+    prompt = f"Похожие вопросы и ответы на них:"
     similar_questions_part = ""
 
     for quan in similar_quans:
