@@ -11,13 +11,9 @@ from support_ai.rag.dtos import (
 from support_ai.rag.rag import (
     RAGGitlabLoadingOptions,
     RAGRegenerationOptions,
-    RAGDialogSession,
     RAGChatReply
 )
 from support_ai.structs.dialog_quan import DialogQuan
-
-class ChatBody(RAGDialogSession):
-    question : str
 
 class AskBody(BaseModel, RAGAskOptions):
     pass

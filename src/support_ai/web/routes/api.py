@@ -3,7 +3,6 @@ from threading import Lock
 from support_ai.web.schemas import (
     AskBody,
     AskResponse,
-    ChatBody,
     AddBody,
     GitlabBody,
     PushMessagesBody,
@@ -47,23 +46,6 @@ def index():
     Метод вызова html файла (сайта).
     """
     return render_template('index.html')
-
-@api_bp.route('/chat', methods=['POST'])
-@api.validate(
-    json=ChatBody,
-    resp=Response(HTTP_200=ChatResponse)
-)
-def chat(json : ChatBody):
-    """
-    Вызов чата, отправка сообщения от пользователя к системе.
-    Возвращает json при успешном добавлении или ошибку при неудаче
-    """
-    raw_data = request.get_data(as_text=True)
-    print(f"Incoming request: {raw_data}")
-    with lock:
-        res = rag.get_answer(json.question, json)
-    response = ChatResponse(**res.model_dump())
-    return jsonify(response.model_dump()), 200
 
 @api_bp.route('/ask', methods=['POST'])
 @api.validate(
