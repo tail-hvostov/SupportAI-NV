@@ -1,9 +1,17 @@
 from flask import Blueprint, request, jsonify, render_template
 from threading import Lock
 from support_ai.web.schemas import (
+    AskBody,
+    AskResponse,
     ChatBody,
     AddBody,
     GitlabBody,
+    PushMessagesBody,
+    QueryDialogBody,
+    QueryDialogResponse,
+    ResetDialogBody,
+    ReviewBody,
+    ReviewResponse,
     SysPromptBody,
     UpdateQuansBody,
     UpdateQuanBody,
@@ -21,6 +29,7 @@ from support_ai.web.constants import UPLOADS_FOLDER
 from pathlib import Path
 from spectree import Response, SpecTree
 import support_ai.web.service_provider
+from pydantic import TypeAdapter
 
 rag = support_ai.web.service_provider.init_rag()
 api_bp = Blueprint('api', __name__)
@@ -28,6 +37,9 @@ api_bp = Blueprint('api', __name__)
 lock = Lock()
 
 api = SpecTree("flask", title="SupportAI API", version="2.0")
+
+def __dump_dataclass(obj : object) -> dict:
+    return TypeAdapter(type(obj)).dump_python(obj)
 
 @api_bp.route('/')
 def index():
@@ -52,6 +64,74 @@ def chat(json : ChatBody):
         res = rag.get_answer(json.question, json)
     response = ChatResponse(**res.model_dump())
     return jsonify(response.model_dump()), 200
+
+@api_bp.route('/ask', methods=['POST'])
+@api.validate(
+    json=AskBody,
+    resp=Response(HTTP_200=AskResponse, HTTP_404=ErrorResponse, HTTP_409=ErrorResponse)
+)
+def ask(json : AskBody):
+    """
+    Метод для отправки последних сообщений пользователя с целью формирования прототипа ответа.
+    """
+    with lock:
+        res = rag.ask(json)
+    response = AskResponse(**__dump_dataclass(res))
+    return jsonify(response.model_dump()), 200
+
+@api_bp.route('/review', methods=['POST'])
+@api.validate(
+    json=ReviewBody,
+    resp=Response(HTTP_200=ReviewResponse, HTTP_404=ErrorResponse, HTTP_409=ErrorResponse)
+)
+def review(json : ReviewBody):
+    """
+    Метод для оценки и редактирования прототипа ответа.
+    """
+    with lock:
+        res = rag.review(json)
+    response = ReviewResponse(**__dump_dataclass(res))
+    return jsonify(response.model_dump()), 200
+
+@api_bp.route('/query_dialog', methods=['GET'])
+@api.validate(
+    json=QueryDialogBody,
+    resp=Response(HTTP_200=QueryDialogResponse, HTTP_404=ErrorResponse)
+)
+def query_dialog(json : QueryDialogBody):
+    """
+    Метод для проверки состояния диалога в системе.
+    """
+    with lock:
+        res = rag.query_dialog(json)
+    response = ReviewResponse(**__dump_dataclass(res))
+    return jsonify(response.model_dump()), 200
+
+@api_bp.route('/push_messages', methods=['POST'])
+@api.validate(
+    json=PushMessagesBody,
+    resp=Response(HTTP_204=None, HTTP_404=ErrorResponse, HTTP_409=ErrorResponse)
+)
+def push_messages(json : PushMessagesBody):
+    """
+    Метод "проталкивания" сообщений в конец диалога. Для успешного выполнения диалог должен ожидать новых запросов.
+    """
+    with lock:
+        rag.push_messages(json)
+    return "", 204
+
+@api_bp.route('/reset_dialog', methods=['POST'])
+@api.validate(
+    json=ResetDialogBody,
+    resp=Response(HTTP_204=None, HTTP_404=ErrorResponse)
+)
+def reset_dialog(json : ResetDialogBody):
+    """
+    Метод для сброса диалога в состояние ожидания новых запросов.
+    """
+    with lock:
+        rag.reset_dialog(json.dialog_id)
+    return "", 204
 
 @api_bp.route('/add', methods=['POST'])
 @api.validate(

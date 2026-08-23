@@ -1,4 +1,13 @@
 from pydantic import BaseModel, Field
+from support_ai.rag.dtos import (
+    RAGAskOptions,
+    RAGAskResponse,
+    RAGPushMessagesOptions,
+    RAGQueryDialogOptions,
+    RAGQueryDialogResponse,
+    RAGReviewOptions,
+    RAGReviewResponse
+)
 from support_ai.rag.rag import (
     RAGGitlabLoadingOptions,
     RAGRegenerationOptions,
@@ -9,6 +18,21 @@ from support_ai.structs.dialog_quan import DialogQuan
 
 class ChatBody(RAGDialogSession):
     question : str
+
+class AskBody(BaseModel, RAGAskOptions):
+    pass
+
+class ReviewBody(BaseModel, RAGReviewOptions):
+    pass
+
+class QueryDialogBody(BaseModel, RAGQueryDialogOptions):
+    pass
+
+class PushMessagesBody(BaseModel, RAGPushMessagesOptions):
+    pass
+
+class ResetDialogBody(BaseModel):
+    dialog_id : int
 
 class AddBody(BaseModel):
     questions : list[str]
@@ -44,6 +68,15 @@ class ParseAttachmentForm(RAGGitlabLoadingOptions):
     pass
 
 class ChatResponse(RAGChatReply):
+    pass
+
+class AskResponse(BaseModel, RAGAskResponse):
+    pass
+
+class ReviewResponse(BaseModel, RAGReviewResponse):
+    pass
+
+class QueryDialogResponse(BaseModel, RAGQueryDialogResponse):
     pass
 
 class ErrorResponse(BaseModel):
