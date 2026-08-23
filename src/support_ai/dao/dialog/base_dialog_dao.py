@@ -31,17 +31,6 @@ class BaseDialogDAO(ABC):
         """
         pass
 
-    '''
-    @abstractmethod
-    def continue_dialog(self, dialog_id : int, requests : list[str], quans : list[tuple[str, str]]) -> Dialog:
-        """
-        Переводит диалог из состояния AWAIT_REQUESTS в SUBANSWER_REVIEW.
-        requests - последние неотвеченные сообщения пользователя в порядке получения.
-        quans - список кортежей из промежуточных пар (вопрос, ответ).
-        """
-        pass
-    '''
-
     @abstractmethod
     def update_dialog(self, dialog : Dialog):
         """
