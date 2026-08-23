@@ -107,8 +107,8 @@ def test_get_subanswers(dao_type):
 
     sample = Dialog(0, DialogStates.REVIEW, 6)
     dialog = instance.create_dialog(sample)
-    quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit"),
-             DialogSubanswer(0, dialog.dialog_id, "amet", "sit")]
+    quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit", ["xxx"]),
+             DialogSubanswer(0, dialog.dialog_id, "amet", "sit", ["yyy", "zzz"])]
     assert 0 == len(instance.get_subanswers(dialog.dialog_id)), "Dialog must be empty."
 
     instance.set_subanswers(dialog.dialog_id, quans)
@@ -173,8 +173,8 @@ def test_set_dialog_subanswers(dao_type):
 
     sample = Dialog(0, DialogStates.REVIEW, 4)
     dialog = instance.create_dialog(sample)
-    quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit"),
-             DialogSubanswer(0, dialog.dialog_id, "amet", "sit")]
+    quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit", ["xxx"]),
+             DialogSubanswer(0, dialog.dialog_id, "amet", "sit", ["yyy", "zzz"])]
 
     instance.set_subanswers(dialog.dialog_id, quans)
     

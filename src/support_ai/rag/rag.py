@@ -1,4 +1,3 @@
-from copy import deepcopy
 from enum import Enum
 import asyncio
 from pydantic import BaseModel, Field
@@ -185,21 +184,15 @@ class RAG:
                 return history[i:]
         return history
     
-    def __make_chat_reply(self, proto_result : DialogQuan, similar_ans : list[SignedQuan]) -> RAGChatReply:
+    def __make_chat_reply(self, dialog_id : int, question : str, similar_ans : list[SignedQuan]) -> DialogSubanswer:
         """
         Генерирует ответ на запрос либо возвращает стандартный,
         если нет похожих вопросов-ответов.
         """
-        result = deepcopy(proto_result)
-
         if not similar_ans:
-            result.answer = self.config.no_answer_response
-            return RAGChatReply(
-                result=result,
-                ids=[]
-            )
+            answer = self.config.no_answer_response
+            return DialogSubanswer(0, dialog_id, question, answer, [])
         
-        question = result.extended_question if result.extended_question is not None else result.question
         similar_quans = []
         print("\n\nПОХОЖИЕ ВОПРОСЫ-ОТВЕТЫ:\n")
         for ans in similar_ans:
@@ -208,11 +201,7 @@ class RAG:
 
         context = get_context(similar_quans)
         answer = self.generator.generate_text(self.sys_prompt, context, question, self.stop_words_collection)
-        result.answer = answer
-        return RAGChatReply(
-            result=result,
-            ids=[i.id for i in similar_ans]
-        )
+        return DialogSubanswer(0, dialog_id, question, answer, [i.id for i in similar_ans])
     
     def __retrieve_similar_answers(self, question : str) -> list[SignedQuan]:
         input_ids = self.encoder.encode_query(question)
@@ -239,13 +228,12 @@ class RAG:
             return sorted(similar_ans, key=lambda x: x.score, reverse=True)
         return similar_ans
     
-    def __answer_full_search(self, proto_result : DialogQuan) -> RAGChatReply:
-        question = proto_result.extended_question if proto_result.extended_question is not None else proto_result.question
+    def __answer_full_search(self, dialog_id : int, question : str) -> DialogSubanswer:
         similar_ans = self.__retrieve_similar_answers(question)
         similar_ans = self.__rerank_similar_answers(question, similar_ans)
         similar_ans = self.__rerate_similar_answers(similar_ans)
         similar_ans = similar_ans[:self.config.get_top_limit]
-        return self.__make_chat_reply(proto_result, similar_ans)
+        return self.__make_chat_reply(dialog_id, question, similar_ans)
 
     @staticmethod
     def __dialog_state_to_outer(state : DialogStates) -> RAGDialogStates:
@@ -267,12 +255,17 @@ class RAG:
         #Квен ещё предлагал делать "якорные" id, но я себя таким не утруждал
         match result.question_intent:
             case QuestionIntents.SEARCH:
-                return self.__answer_full_search(result)
+                subans = self.__answer_full_search(0, result.question)
             case QuestionIntents.FOLLOWUP:
-                return self.__answer_full_search(result)
+                subans = self.__answer_full_search(0, result.question)
             case QuestionIntents.REGENERATE:
                 similar_ans = self.quan_dao.search_by_ids(session.prev_ids)
-                return self.__make_chat_reply(result, similar_ans)
+                subans = self.__make_chat_reply(0, result.question, similar_ans)
+        quan = DialogQuan(subans.question, subans.answer, QuestionIntents.SEARCH)
+        return RAGChatReply(
+            result=quan,
+            ids=subans.quan_ids,
+        )
 
     def ask(self, options : RAGAskOptions) -> RAGAskResponse:
         """
@@ -299,10 +292,9 @@ class RAG:
             subanswers : list[DialogSubanswer] = []
             for request in subrequests:
                 if request.clarify:
-                    subanswers.append(DialogSubanswer(0, dialog.dialog_id, request.text, self.config.clarify_response))
+                    subanswers.append(DialogSubanswer(0, dialog.dialog_id, request.text, self.config.clarify_response, []))
                 else:
-                    reply = self.__answer_full_search(DialogQuan(request.text, "", QuestionIntents.SEARCH, None))
-                    subanswer = DialogSubanswer(0, dialog.dialog_id, request.text, reply.result.answer)
+                    subanswer = self.__answer_full_search(dialog.dialog_id, request.text)
                     subanswers.append(subanswer)
             self.dialog_dao.set_subanswers(dialog.dialog_id, subanswers)
             
@@ -534,7 +526,12 @@ class RAG:
     def __regenerate_with_shift(self, prev_result : DialogQuan, prev_ids : list[str]) -> RAGChatReply:
         db_quans = self.quan_dao.search_by_ids(prev_ids)
         db_quans = db_quans[1:] + db_quans[:1]
-        return self.__make_chat_reply(prev_result, db_quans)
+        subans = self.__make_chat_reply(0, prev_result.question, db_quans)
+        quan = DialogQuan(subans.question, subans.answer, QuestionIntents.SEARCH)
+        return RAGChatReply(
+            result=quan,
+            ids=subans.quan_ids,
+        )
     
     def regenerate_answer(self, options : RAGRegenerationOptions) -> RAGChatReply:
         match options.strategy:

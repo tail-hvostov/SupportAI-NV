@@ -28,3 +28,4 @@ class DialogSubanswer:
     dialog_id : int
     question : str
     answer : str
+    quan_ids : list[str]

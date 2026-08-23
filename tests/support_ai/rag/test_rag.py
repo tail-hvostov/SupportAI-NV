@@ -1,6 +1,8 @@
 from copy import copy
+from datetime import date
 import pytest
 from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
+from support_ai.dao.dialog.mem_dialog_dao import MemDialogDAO
 from support_ai.dao.dialog.structs import (
     Dialog,
     DialogMessage,
@@ -8,6 +10,8 @@ from support_ai.dao.dialog.structs import (
     DialogStates,
     DialogSubanswer
 )
+from support_ai.dao.quan.base_quan_dao import BaseQuanDAO
+from support_ai.dao.quan.structs import Quan, SignedQuan
 from support_ai.rag.dtos import (
     RAGAskOptions,
     RAGDialogMessage,
@@ -103,7 +107,7 @@ def test_review_smoke_without_rating(rag_mem_dial_empty_quan):
 
     dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
     dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, "Как войти в eduroam?", DialogMessageOrigins.USER)])
-    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1, [])])
     subans_id = dialog_dao.get_subanswers(dialog.dialog_id)[0].subans_id
 
     options = RAGReviewOptions(dialog.dialog_id, False,
@@ -134,7 +138,7 @@ def test_review_full_answer_order(rag_mem_dial_empty_quan):
 
     dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
     dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, "Как войти в eduroam? И ещё я не могу войти в СЭО.", DialogMessageOrigins.USER)])
-    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3), DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3, []), DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1, [])])
     subans_ids = [i.subans_id for i in dialog_dao.get_subanswers(dialog.dialog_id)]
 
     options = RAGReviewOptions(dialog.dialog_id, False,
@@ -156,9 +160,9 @@ def test_review_answer_modification(rag_mem_dial_empty_quan):
 
     dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
     dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, "Как войти в eduroam? И ещё я не могу войти в СЭО.", DialogMessageOrigins.USER)])
-    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3),
-                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1),
-                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3, []),
+                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1, []),
+                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1, [])])
     subans_ids = [i.subans_id for i in dialog_dao.get_subanswers(dialog.dialog_id)]
 
     ans0 = "a1"
@@ -198,9 +202,9 @@ def test_review_wrong_dialog_state(rag_mem_dial_empty_quan):
     par3 = "Чтобы войти в СЭО, сбросьте пароль."
     dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.AWAIT_REQUESTS, 1))
     dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, "Как войти в eduroam? И ещё я не могу войти в СЭО.", DialogMessageOrigins.USER)])
-    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3),
-                                                    DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1),
-                                                    DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3, []),
+                                                    DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1, []),
+                                                    DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1, [])])
     subans_ids = [i.subans_id for i in dialog_dao.get_subanswers(dialog.dialog_id)]
 
     options = RAGReviewOptions(dialog.dialog_id, False,
@@ -220,7 +224,7 @@ def test_review_wrong_subanswer_id(rag_mem_dial_empty_quan):
 
     dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
     dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, "Как войти в eduroam?", DialogMessageOrigins.USER)])
-    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1, [])])
     subans_id = dialog_dao.get_subanswers(dialog.dialog_id)[0].subans_id
 
     options = RAGReviewOptions(dialog.dialog_id, False,
@@ -242,8 +246,8 @@ def test_query_dialog_smoke(rag_mem_dial_empty_quan):
     dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 2))
     dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg1, DialogMessageOrigins.USER),
                                                DialogMessage(0, dialog.dialog_id, msg2, DialogMessageOrigins.SUPPORT)])
-    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3),
-                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3, ["xxx"]),
+                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1, ["yyy", "zzz"])])
 
     options = RAGQueryDialogOptions(dialog.dialog_id, True, None, True)
     response = rag.query_dialog(options)
@@ -275,8 +279,8 @@ def test_query_dialog_subanswer_response(rag_mem_dial_empty_quan):
     dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 2))
     dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg1, DialogMessageOrigins.USER),
                                                DialogMessage(0, dialog.dialog_id, msg2, DialogMessageOrigins.SUPPORT)])
-    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3),
-                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3, ["xxx"]),
+                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1, ["yyy", "zzz"])])
 
     options = RAGQueryDialogOptions(dialog.dialog_id, True, None, True)
     response = rag.query_dialog(options)
@@ -314,8 +318,8 @@ def test_query_dialog_msg_response(rag_mem_dial_empty_quan):
     dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 2))
     dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg1, DialogMessageOrigins.USER),
                                                DialogMessage(0, dialog.dialog_id, msg2, DialogMessageOrigins.SUPPORT)])
-    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3),
-                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3, ["xxx"]),
+                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1, ["yyy", "zzz"])])
 
     options = RAGQueryDialogOptions(dialog.dialog_id, True, None, True)
     response = rag.query_dialog(options)
@@ -393,8 +397,8 @@ def test_push_messages_wrong_state(rag_mem_dial_empty_quan):
     dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 2))
     dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg1, DialogMessageOrigins.USER),
                                                DialogMessage(0, dialog.dialog_id, msg2, DialogMessageOrigins.USER)])
-    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3),
-                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3, []),
+                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1, [])])
     options = RAGPushMessagesOptions(dialog.dialog_id, [RAGDialogMessage(msg1, RAGDialogMessageOrigins.USER),
                                                         RAGDialogMessage(msg2, RAGDialogMessageOrigins.SUPPORT)])
 
@@ -419,8 +423,8 @@ def test_reset_dialog_smoke(rag_mem_dial_empty_quan):
                                                DialogMessage(0, dialog.dialog_id, msg4, DialogMessageOrigins.SUPPORT),
                                                DialogMessage(0, dialog.dialog_id, msg1, DialogMessageOrigins.USER),
                                                DialogMessage(0, dialog.dialog_id, msg2, DialogMessageOrigins.USER)])
-    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3),
-                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, "Не могу войти в СЭО", par3, []),
+                                                 DialogSubanswer(0, dialog.dialog_id, "Как войти в eduroam?", par1, [])])
 
     rag.reset_dialog(dialog.dialog_id)
 
@@ -431,6 +435,7 @@ def test_reset_dialog_smoke(rag_mem_dial_empty_quan):
     messages = dialog_dao.get_last_messages(dialog.dialog_id)
     assert 2 == len(messages), "There must be 2 messages."
     assert (messages[0].content == msg3) and (messages[1].content == msg4)
+    assert 0 == len(dialog_dao.get_subanswers(dialog.dialog_id))
 
 def test_reset_dialog_nothing(rag_mem_dial_empty_quan):
     rag : RAG = rag_mem_dial_empty_quan
@@ -464,3 +469,21 @@ def test_reset_dialog_wrong_id(rag_mem_dial_empty_quan):
 
     with pytest.raises(ServiceObjectNotFoundException):
         rag.reset_dialog(dialog.dialog_id)
+
+def test_ask_quan_references(loaded_llms, mocker):
+    generator, encoder, _ = loaded_llms
+    mock_quan_dao = mocker.MagicMock(spec=BaseQuanDAO)
+    rag : RAG = RAG(generator, encoder, None, mock_quan_dao, MemDialogDAO())
+    options = RAGAskOptions(None, ["Как войти в eduroam?"])
+
+    mock_quan_dao.search_data.return_value = [SignedQuan("xxx", Quan("q1", "a1", 7, date.today()), 0.95),
+                                                SignedQuan("yyy", Quan("q2", "a2", 6, date.today()), 0.94)]
+    response = rag.ask(options)
+    subanswers = rag.dialog_dao.get_subanswers(response.dialog_id)
+    assert len(subanswers) == 1
+    assert set(subanswers[0].quan_ids) == {"xxx", "yyy"}, "Quans must be referenced."
+
+    mock_quan_dao.search_data.return_value = []
+    response = rag.ask(options)
+    subanswers = rag.dialog_dao.get_subanswers(response.dialog_id)
+    assert len(subanswers[0].quan_ids) == 0, "There should not be quans' references."
