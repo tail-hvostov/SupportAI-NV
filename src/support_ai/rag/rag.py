@@ -22,6 +22,7 @@ from support_ai.gitlab.remote_loader import RemoteGitlabLoader
 from support_ai.llm.encoders.base_encoder import BaseEncoder
 from support_ai.llm.generators.base_generator import BaseGenerator
 from support_ai.llm.rerankers.base_reranker import BaseReranker
+from support_ai.rag.answer_comparator import AnswerComparatorConfig
 from support_ai.rag.context import get_context, get_context_to_update
 from support_ai.rag.dtos import (
     RAGAskOptions,
@@ -68,6 +69,7 @@ class RAGConfig(BaseModel):
     system_prompt : str
     intents : IntentResolverConfig
     request_split : RequestSplitterConfig
+    answer_comp: AnswerComparatorConfig
     manual_rating : float
     llm_rating : float
     rating_importance : float
@@ -104,6 +106,8 @@ class RAGRegenerationOptions(RAGDialogSession):
     attempt : int = Field(ge=0, default=0, description=ATTEMPT_FIELD_DESCRIPTION)
 
 class RAG:
+    """Основной класс RAG-системы."""
+
     generator : BaseGenerator
     encoder : BaseEncoder
     reranker : BaseReranker | None
@@ -118,9 +122,6 @@ class RAG:
     def __init__(self, generator : BaseGenerator, encoder : BaseEncoder,
                  reranker : BaseReranker | None, quan_dao : BaseQuanDAO,
                  dialog_dao : BaseDialogDAO):
-        """
-        Инициализация системы.
-        """
         self.config = RAG.extract_config()
         self.generator = generator
         self.encoder = encoder
