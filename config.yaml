@@ -1,8 +1,3 @@
-llm_factory:
-  encoder_type: "e5base"
-  generator_type: "tlite"
-  reranker_type: "qwen3"
-
 e5_base_encoder:
   model_path: "local_models/multilingual-e5-base" #Можно пропустить, чтобы качалось из интернета. В теории, реализация и e5-small переварит
   batch_device: ["cpu"] #Бесполезно по сути, если заполнение бд не выделять в отдельный проект
