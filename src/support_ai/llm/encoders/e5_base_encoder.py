@@ -12,15 +12,14 @@ class E5BaseEncoderConfig(BaseEncoderConfig):
     main_gpu : int = 0
 
 class E5BaseEncoder(BaseEncoder):
+    """Реализация энкодера для intfloat/multilingual-e5-base."""
+    
     encoder : SentenceTransformer
     batch_device : list[str] | None
     batch_chunk_size : int
     main_device : str
 
     def __init__(self):
-        """
-        Реализация энкодера для intfloat/multilingual-e5-base
-        """
         config = E5BaseEncoderConfig.model_validate(settings.get("e5_base_encoder") or {})
 
         self.batch_device = config.batch_device

@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 
 class BaseQuanJuror(ABC):
+    
     @abstractmethod
     def evaluate_quan(self, message) -> bool:
         """

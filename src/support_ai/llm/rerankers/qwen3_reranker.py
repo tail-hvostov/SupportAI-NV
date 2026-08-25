@@ -10,13 +10,12 @@ class Qwen3RerankerConfig(BaseRerankerConfig):
     main_gpu : int = 0
 
 class Qwen3Reranker(BaseReranker):
+    """Реализация реранкера для qwen3-reranker."""
+
     model : CrossEncoder
     main_device : str
 
     def __init__(self):
-        """
-        Реализация реранкера для qwen3-reranker
-        """
         config = Qwen3RerankerConfig.model_validate(settings.get("qwen3_reranker") or {})
 
         device = config.device

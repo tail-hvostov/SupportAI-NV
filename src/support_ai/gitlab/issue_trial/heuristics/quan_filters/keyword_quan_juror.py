@@ -33,11 +33,11 @@ TYPICAL_ANSWER_PHRASES = [
 TYPICAL_ANSWER_PATTERNS = [re.compile(i, flags=re.IGNORECASE) for i in TYPICAL_ANSWER_PHRASES]
 MIN_WORD_COUNT = 3
 
-"""
-Предполагается, что это будет главный фильтр третьей линии.
-Он ищет наличие хоть каких-то букв в сообщения или вопросах.
-"""
 class KeywordQuanJuror(BaseQuanJuror):
+    """
+    Предполагается, что это будет главный фильтр третьей линии.
+    Он ищет наличие хоть каких-то букв в сообщения или вопросах.
+    """
 
     @staticmethod
     def __remove_typical_words(text : str) -> str:

@@ -26,18 +26,18 @@ BANNED_ANSWER_PATTERNS.append(re.compile(r'\b(SELECT|UPDATE|DELETE)\b.*?\b(FROM|
 BANNED_ANSWER_PATTERNS.append(re.compile(r'дебажить', re.IGNORECASE))
 
 class KeywordCommentJuror(BaseCommentJuror):
+    """
+    Этот фильтр пытается отсеять сообщения вида:
+    Ivan Ivanov (@i.ivanov) пишет 08.06.2026 16:52:\n\n> Добрый день.\n>\n> Положите деньги под подушку и хлопните 2 раза в ладоши.\n"
+    Такие сообщения отправляются support-bot и являются дубликатами реальных ответов сотрудников.
+    Отличаются наличием в начале и конце фраз про то, кто пишет (с тегом), и про уважение от ЦИИРа.
+
+    UPD:
+    Другой понос теперь тоже отсеивается:
+    "https://gitlabsrv.bsuir.by/oit/students-backend/-/issues/6145"
+    """
 
     def __init__(self, _):
-        """
-        Этот фильтр пытается отсеять сообщения вида:
-        Ivan Ivanov (@i.ivanov) пишет 08.06.2026 16:52:\n\n> Добрый день.\n>\n> Положите деньги под подушку и хлопните 2 раза в ладоши.\n"
-        Такие сообщения отправляются support-bot и являются дубликатами реальных ответов сотрудников.
-        Отличаются наличием в начале и конце фраз про то, кто пишет (с тегом), и про уважение от ЦИИРа.
-
-        UPD:
-        Другой понос теперь тоже отсеивается:
-        "https://gitlabsrv.bsuir.by/oit/students-backend/-/issues/6145"
-        """
         pass
 
     def evaluate_message(self, message) -> bool:

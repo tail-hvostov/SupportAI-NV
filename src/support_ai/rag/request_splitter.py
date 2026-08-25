@@ -23,6 +23,8 @@ class RequestSplitSample:
     clarify : bool
 
 class RequestSplitter:
+    """Класс, отвечающий за расчленение запросов и отбрасывание ненужных частей."""
+
     generator : BaseGenerator
     config : RequestSplitterConfig
     dialog_dao : BaseDialogDAO
@@ -30,9 +32,6 @@ class RequestSplitter:
     stop_words_collection : int
 
     def __init__(self, generator : BaseGenerator, dialog_dao : BaseDialogDAO, config : RequestSplitterConfig):
-        """
-        Класс, отвечающий за расчленение запросов и отбрасывание ненужных частей.
-        """
         self.generator = generator
         self.config = config
         self.dialog_dao = dialog_dao

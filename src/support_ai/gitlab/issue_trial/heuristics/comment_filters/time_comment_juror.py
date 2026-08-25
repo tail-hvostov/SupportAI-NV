@@ -3,17 +3,17 @@ from datetime import datetime
 from ...constants import *
 
 class TimeCommentJuror(BaseCommentJuror):
+    """Ищет сообщения ботов, вычисляя разницу во времени отправки между сообщениями."""
+
     prev_time : datetime
+
+    TIME_LIMIT : int = 5
     """
     Если интервал между сообщениями меньше заданного числа секунд,
     то второе сообщение отбрасывается
     """
-    TIME_LIMIT : int = 5
 
     def __init__(self, original_record):
-        """
-        Ищет сообщения ботов, вычисляя разницу во времени отправки между сообщениями.
-        """
         self.prev_time = datetime.fromisoformat(original_record[RECORD_CREATED_AT])
 
     def evaluate_message(self, message) -> bool:

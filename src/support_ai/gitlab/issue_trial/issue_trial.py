@@ -19,6 +19,8 @@ class IssueTrialOptions(BaseModel):
     confidential_included : bool = True
 
 class IssueTrial:
+    """Класс, отвечающий за фильтрацию."""
+
     QUAN_JURORS : list[BaseQuanJuror] = [AntiVietnamQuanJuror(), KeywordQuanJuror()]
 
     comment_jurors : list[type[BaseCommentJuror]]
@@ -50,9 +52,6 @@ class IssueTrial:
         return text[:last_idx].strip()
 
     def __init__(self, options : IssueTrialOptions):
-        """
-        Класс, отвечающий за фильтрацию.
-        """
         if options.only_first_quans:
             self.quan_linker = OnlyFirstQuanLinker()
         else:

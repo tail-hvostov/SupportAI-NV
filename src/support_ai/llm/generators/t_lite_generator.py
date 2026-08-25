@@ -10,6 +10,8 @@ class TLiteGeneratorConfig(BaseGeneratorConfig):
     main_gpu : int = 0
 
 class TLiteGenerator(BaseGenerator):
+    """Реализация генератора на основе TLite."""
+
     llm : Llama
     temperature : float
     max_tokens : int
@@ -18,11 +20,6 @@ class TLiteGenerator(BaseGenerator):
     STANDARD_STOP_WORDS : list[str] = ["[INST]", "[/INST]"]
 
     def __init__(self):
-        """
-        Реализация генератора на основе TLite.
-        Я пока не разбирался, как оно работает и скопировал методы
-        из старого проекта с минимальными изменениями.
-        """
         config = TLiteGeneratorConfig.model_validate(settings.get("tlite_generator") or {})
 
         #verbose - отображение логов (В данном случае нету)
