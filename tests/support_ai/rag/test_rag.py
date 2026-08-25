@@ -635,7 +635,6 @@ def test_review_rating_date_update(rag_mem_dial_mem_quan_without_fading):
     rag : RAG = rag_mem_dial_mem_quan_without_fading
     dialog_dao : BaseDialogDAO = rag.dialog_dao
     quan_dao : BaseQuanDAO = rag.quan_dao
-    rag_config : RAGConfig = rag.config
 
     msg = "Как войти в eduroam?"
     questions = [
