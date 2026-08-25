@@ -50,9 +50,6 @@ class UpdateQuanBody(BaseModel):
     question : str
     answer : str
 
-class ApproveAnswerBody(BaseModel):
-    ids : list[str] = Field(description="Рейтинг указанных вопросов-ответов будет повышен.")
-
 class RegenerateAnswerBody(RAGRegenerationOptions):
     pass
 

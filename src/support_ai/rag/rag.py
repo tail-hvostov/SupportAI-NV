@@ -553,14 +553,6 @@ class RAG:
                 break
             else:
                 bonus = next_bonus
-
-    def approve_answer(self, ids : list[str]):
-        self.__reward_quans(
-            ids=ids,
-            bonus=self.config.approvement_bonus,
-            degradation=self.config.approvement_bonus_degradation,
-            is_positive=True
-        )
     
     def __regenerate_with_shift(self, prev_result : DialogQuan, prev_ids : list[str]) -> RAGChatReply:
         db_quans = self.quan_dao.search_by_ids(prev_ids)

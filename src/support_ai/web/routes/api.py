@@ -14,7 +14,6 @@ from support_ai.web.schemas import (
     SysPromptBody,
     UpdateQuansBody,
     UpdateQuanBody,
-    ApproveAnswerBody,
     RegenerateAnswerBody,
     MistakeReportBody,
     ParseAttachmentForm,
@@ -204,19 +203,6 @@ def update_qa(json : UpdateQuanBody):
     """
     with lock:
         rag.update_quan(json.question, json.answer)
-    return "", 204
-
-@api_bp.route('/approve_answer', methods=['POST'])
-@api.validate(
-    json=ApproveAnswerBody,
-    resp=Response(HTTP_204=None)
-)
-def approve_answer(json : ApproveAnswerBody):
-    """
-    Повышает рейтинг для вопросов-ответов с указанным id.
-    """
-    with lock:
-        rag.approve_answer(json.ids)
     return "", 204
 
 @api_bp.route('/regenerate_answer', methods=['POST'])
