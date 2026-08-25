@@ -1,8 +1,10 @@
-from support_ai.llm.generators.base_generator import BaseGenerator, BaseGeneratorConfig
+from support_ai.llm.generators.base_generator import BaseGenerator
 from llama_cpp import Llama
 from support_ai.config import settings
+from pydantic import BaseModel
 
-class TLiteGeneratorConfig(BaseGeneratorConfig):
+class TLiteGeneratorConfig(BaseModel):
+    model_path : str
     n_gpu_layers : int = -1
     n_ctx : int = 0
     temperature : float = 0.1

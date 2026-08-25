@@ -1,9 +1,5 @@
 from abc import ABC, abstractmethod
-from pydantic import BaseModel
 import numpy as np
-
-class BaseEncoderConfig(BaseModel):
-    model_path : str
 
 class BaseEncoder(ABC):
 

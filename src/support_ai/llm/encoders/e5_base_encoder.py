@@ -3,8 +3,9 @@ from sentence_transformers import SentenceTransformer
 import torch
 from support_ai.config import settings
 from typing import Literal
+from pydantic import BaseModel
 
-class E5BaseEncoderConfig(BaseEncoderConfig):
+class E5BaseEncoderConfig(BaseModel):
     model_path : str = 'intfloat/multilingual-e5-base'
     batch_device : list[str] | None = None
     batch_chunk_size : int = 256
@@ -13,7 +14,7 @@ class E5BaseEncoderConfig(BaseEncoderConfig):
 
 class E5BaseEncoder(BaseEncoder):
     """Реализация энкодера для intfloat/multilingual-e5-base."""
-    
+
     encoder : SentenceTransformer
     batch_device : list[str] | None
     batch_chunk_size : int

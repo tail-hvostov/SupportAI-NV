@@ -1,8 +1,4 @@
 from abc import ABC, abstractmethod
-from pydantic import BaseModel
-
-class BaseGeneratorConfig(BaseModel):
-    model_path : str
 
 class BaseGenerator(ABC):
 
