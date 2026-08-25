@@ -1,5 +1,6 @@
 from copy import copy
 from datetime import date
+import datetime
 import pytest
 from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
 from support_ai.dao.dialog.mem_dialog_dao import MemDialogDAO
@@ -25,7 +26,7 @@ from support_ai.rag.dtos import (
     RAGReviewSubanswer,
     RAGReviewSubanswerMark
 )
-from support_ai.rag.rag import RAG
+from support_ai.rag.rag import RAG, RAGConfig
 from support_ai.web.service_exceptions import ServiceConflictException, ServiceObjectNotFoundException
 
 def test_ask_smoke(rag_mem_dial_empty_quan):
@@ -470,10 +471,10 @@ def test_reset_dialog_wrong_id(rag_mem_dial_empty_quan):
     with pytest.raises(ServiceObjectNotFoundException):
         rag.reset_dialog(dialog.dialog_id)
 
-def test_ask_quan_references(loaded_llms, mocker):
+def test_ask_quan_references(loaded_llms, mocker, rag_config):
     generator, encoder, _ = loaded_llms
     mock_quan_dao = mocker.MagicMock(spec=BaseQuanDAO)
-    rag : RAG = RAG(generator, encoder, None, mock_quan_dao, MemDialogDAO())
+    rag : RAG = RAG(generator, encoder, None, mock_quan_dao, MemDialogDAO(), rag_config)
     options = RAGAskOptions(None, ["Как войти в eduroam?"])
 
     mock_quan_dao.search_data.return_value = [SignedQuan("xxx", Quan("q1", "a1", 7, date.today()), 0.95),
@@ -487,3 +488,179 @@ def test_ask_quan_references(loaded_llms, mocker):
     response = rag.ask(options)
     subanswers = rag.dialog_dao.get_subanswers(response.dialog_id)
     assert len(subanswers[0].quan_ids) == 0, "There should not be quans' references."
+
+def test_review_rating_adjustments(rag_mem_dial_mem_quan_without_fading):
+    rag : RAG = rag_mem_dial_mem_quan_without_fading
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+    quan_dao : BaseQuanDAO = rag.quan_dao
+    rag_config : RAGConfig = rag.config
+
+    msg = "Как войти в eduroam? Можете также подсказать, как восстановить студенческий билет? " \
+            "Студент тут спрашивает. Сделайте ещё выгрузку отчисленных за 2026 год."
+    questions = [
+        "Как войти в eduroam?",
+        "Как восстановить студенческий билет?",
+        "Сделать выгрузку отчисленных за 2026 год."
+    ]
+    answers = [
+        "Используйте логин в " \
+        "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+        "билета, и пароль от ИИС.",
+        "Положите компьютерную мышь под подушку, три раза похлопайте - и всё будет.",
+        "Выгрузка сделана."
+    ]
+    rag.add_answers(questions, answers)
+    quan_ids = [quan_dao.search_by_question(q).id for q in questions]
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg, DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, i[0], i[1], [i[2]]) for i in zip(questions, answers, quan_ids)])
+    subans_ids = [i.subans_id for i in dialog_dao.get_subanswers(dialog.dialog_id)]
+
+    options = RAGReviewOptions(dialog.dialog_id, False,
+                               [RAGReviewSubanswer(subans_ids[0], None, None, RAGReviewSubanswerMark.APPROVED),
+                                RAGReviewSubanswer(subans_ids[1], questions[1], "Чтобы восстановить студенческий билет, нужно обратиться в свой деканат.", RAGReviewSubanswerMark.REPLACED),
+                                RAGReviewSubanswer(subans_ids[2], None, None, RAGReviewSubanswerMark.CONFIRMED)])
+    rag.review(options)
+
+    updated_quans = [quan_dao.search_by_question(q) for q in questions]
+    assert updated_quans[0].quan.rating > rag_config.manual_rating, "Rating should have been increased for APPROVED."
+    assert updated_quans[1].quan.rating < rag_config.manual_rating, "Rating should have been decreased for REPLACED."
+    assert updated_quans[2].quan.rating == rag_config.manual_rating, "Rating should not be changed for CONFIRMED."
+
+def test_review_rating_justice(rag_mem_dial_mem_quan_without_fading):
+    rag : RAG = rag_mem_dial_mem_quan_without_fading
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+    quan_dao : BaseQuanDAO = rag.quan_dao
+
+    msg = "Не могу войти в eduroam"
+    questions = [
+        "Как войти в eduroam?",
+        "Не получается войти в eduroam"
+    ]
+    answers = [
+        "Используйте логин в " \
+        "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+        "билета, и пароль от ИИС.",
+        "Вводите так: логин - эл. почта университета, пароль как в ИИС."
+    ]
+    rag.add_answers(questions, answers)
+    quan_ids = [quan_dao.search_by_question(q).id for q in questions]
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg, DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, msg, answers[0], quan_ids)])
+    subans_ids = [i.subans_id for i in dialog_dao.get_subanswers(dialog.dialog_id)]
+
+    options = RAGReviewOptions(dialog.dialog_id, False,
+                               [RAGReviewSubanswer(subans_ids[0], None, None, RAGReviewSubanswerMark.APPROVED)])
+    rag.review(options)
+
+    updated_quans = [quan_dao.search_by_question(q) for q in questions]
+    assert updated_quans[0].quan.rating > updated_quans[1].quan.rating, "Bonuses must be different for different examples."
+
+def test_review_rating_old_ver_usage(rag_mem_dial_mem_quan_without_fading):
+    rag : RAG = rag_mem_dial_mem_quan_without_fading
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+    quan_dao : BaseQuanDAO = rag.quan_dao
+    rag_config : RAGConfig = rag.config
+
+    msg = "Не могу войти в eduroam"
+    questions = [
+        "Как войти в eduroam?"
+    ]
+    answers = [
+        "Используйте логин в " \
+        "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+        "билета, и пароль от ИИС."
+    ]
+    rag.add_answers(questions, answers)
+    quan_ids = [quan_dao.search_by_question(q).id for q in questions]
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg, DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, msg, answers[0], quan_ids)])
+    subans_ids = [i.subans_id for i in dialog_dao.get_subanswers(dialog.dialog_id)]
+
+    options = RAGReviewOptions(dialog.dialog_id, False,
+                               [RAGReviewSubanswer(subans_ids[0], None, "Откройте наконец FAQ и прочитайте.", RAGReviewSubanswerMark.APPROVED)])
+    rag.review(options)
+
+    updated_quans = [quan_dao.search_by_question(q) for q in questions]
+    assert (updated_quans[0].quan.rating - rag_config.manual_rating) > (rag_config.approvement_bonus / 2), "Old versions of answers must be used for rewarding."
+
+def test_review_rating_bounds(rag_mem_dial_mem_quan_without_fading):
+    rag : RAG = rag_mem_dial_mem_quan_without_fading
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+    quan_dao : BaseQuanDAO = rag.quan_dao
+    rag_config : RAGConfig = rag.config
+
+    msg = "Как войти в eduroam? Можете также подсказать, как восстановить студенческий билет? " \
+            "Студент тут спрашивает. Сделайте ещё выгрузку отчисленных за 2026 год."
+    questions = [
+        "Как войти в eduroam?",
+        "Как восстановить студенческий билет?"
+    ]
+    answers = [
+        "Используйте логин в " \
+        "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+        "билета, и пароль от ИИС.",
+        "Положите компьютерную мышь под подушку, три раза похлопайте - и всё будет."
+    ]
+    rag.add_answers(questions, answers)
+    quan_ids = [quan_dao.search_by_question(q).id for q in questions]
+
+    original_quans = quan_dao.search_by_ids(quan_ids)
+    modified_quans = [Quan(i.quan.question, i.quan.answer, 0, datetime.date.today()) for i in original_quans]
+    modified_quans[0].rating = rag_config.max_rating - rag_config.approvement_bonus / 4
+    modified_quans[1].rating = rag_config.min_rating + rag_config.replaced_fine / 4
+    quan_dao.update_answer(original_quans[0].id, modified_quans[0])
+    quan_dao.update_answer(original_quans[1].id, modified_quans[1])
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg, DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, i[0], i[1], [i[2]]) for i in zip(questions, answers, quan_ids)])
+    subans_ids = [i.subans_id for i in dialog_dao.get_subanswers(dialog.dialog_id)]
+
+    options = RAGReviewOptions(dialog.dialog_id, False,
+                               [RAGReviewSubanswer(subans_ids[0], None, None, RAGReviewSubanswerMark.APPROVED),
+                                RAGReviewSubanswer(subans_ids[1], questions[1], "Чтобы восстановить студенческий билет, нужно обратиться в свой деканат.", RAGReviewSubanswerMark.REPLACED)])
+    rag.review(options)
+
+    updated_quans = [quan_dao.search_by_question(q) for q in questions]
+    assert updated_quans[0].quan.rating == rag_config.max_rating, "Upper rating bound exceeded."
+    assert updated_quans[1].quan.rating == rag_config.min_rating, "Lower rating bound exceeded."
+
+def test_review_rating_date_update(rag_mem_dial_mem_quan_without_fading):
+    rag : RAG = rag_mem_dial_mem_quan_without_fading
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+    quan_dao : BaseQuanDAO = rag.quan_dao
+    rag_config : RAGConfig = rag.config
+
+    msg = "Как войти в eduroam?"
+    questions = [
+        "Как войти в eduroam?"
+    ]
+    answers = [
+        "Используйте логин в " \
+        "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+        "билета, и пароль от ИИС."
+    ]
+    rag.add_answers(questions, answers)
+    quan_ids = [quan_dao.search_by_question(q).id for q in questions]
+
+    original_quan = quan_dao.search_by_ids(quan_ids)[0]
+    modified_quan = Quan(original_quan.quan.question, original_quan.quan.answer, original_quan.quan.rating, datetime.date.min)
+    quan_dao.update_answer(original_quan.id, modified_quan)
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg, DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, i[0], i[1], [i[2]]) for i in zip(questions, answers, quan_ids)])
+    subans_ids = [i.subans_id for i in dialog_dao.get_subanswers(dialog.dialog_id)]
+
+    options = RAGReviewOptions(dialog.dialog_id, False,
+                               [RAGReviewSubanswer(subans_ids[0], None, None, RAGReviewSubanswerMark.APPROVED)])
+    rag.review(options)
+
+    updated_quans = [quan_dao.search_by_question(q) for q in questions]
+    assert updated_quans[0].quan.rating_updated == datetime.date.today(), "The date of the last rating update must be updated."

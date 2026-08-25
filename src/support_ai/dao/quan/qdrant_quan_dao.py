@@ -12,7 +12,6 @@ from qdrant_client.models import (
     VectorParams,
     PointIdsList
 )
-from support_ai.config import settings
 from pydantic import BaseModel
 from dataclasses import asdict
 from datetime import date
@@ -22,9 +21,15 @@ from support_ai.dao.quan.structs import Quan, SignedQuan
 class QdrantQuanDAOConfig(BaseModel):
     host : str = "localhost"
     port : int = 6333
+    in_memory : bool = False
     collection : str
 
 class QdrantQuanDAO(BaseQuanDAO):
+    """
+    DAO для вопросов-ответов, использующий Qdrant.
+    Размер векторов embed_size токенов, метрика для нахождения схожих векторов - косинусное сходство.
+    """
+
     client : QdrantClient
     embed_size : int
     collection_name : str
@@ -32,27 +37,25 @@ class QdrantQuanDAO(BaseQuanDAO):
     RATING_FIELD : str = "rating"
     BATCH_SIZE = 1500
 
-    def __init__(self, embed_size : int):
-        """
-        DAO для вопросов-ответов, использующий Qdrant.
-        Размер векторов embed_size токенов, метрика для нахождения схожих векторов - косинусное сходство.
-        """
-        config = QdrantQuanDAOConfig.model_validate(settings.get("qdrant") or {})
-
+    def __init__(self, embed_size : int, config : QdrantQuanDAOConfig):
         self.collection_name = config.collection
-        self.client = QdrantClient(host=config.host, port=config.port)
+        if config.in_memory:
+            self.client = QdrantClient(":memory:")
+        else:
+            self.client = QdrantClient(host=config.host, port=config.port)
         self.embed_size = embed_size
         if not self.client.collection_exists(self.collection_name):
             self.client.create_collection(
                 collection_name=self.collection_name,
                 vectors_config=VectorParams(size=self.embed_size, distance=Distance.COSINE),
             )
-            #Индекс для поиска конкретного вопроса
-            self.client.create_payload_index(
-                collection_name=self.collection_name,
-                field_name=self.QUESTION_FIELD,
-                field_schema=PayloadSchemaType.KEYWORD
-            )
+            if not config.in_memory:
+                #Индекс для поиска конкретного вопроса
+                self.client.create_payload_index(
+                    collection_name=self.collection_name,
+                    field_name=self.QUESTION_FIELD,
+                    field_schema=PayloadSchemaType.KEYWORD
+                )
 
     @staticmethod
     def __create_quan_from_payload(payload : dict) -> Quan:

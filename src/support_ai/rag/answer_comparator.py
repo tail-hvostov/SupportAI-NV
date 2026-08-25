@@ -35,5 +35,5 @@ class AnswerComparator:
         scores = [(AnswerComparator.__cosine_similarity(final_vec, vec) - self.config.error_value) for vec in example_vecs]
         scores = [i if i > 0.0 else 0.0 for i in scores]
         max_score = 1.0 - self.config.error_value
-        scores = [i / max_score for i in scores]
+        scores = [float(i / max_score) for i in scores]
         return scores

@@ -1,7 +1,6 @@
 from enum import Enum
 import asyncio
 from pydantic import BaseModel, Field
-from support_ai.config import settings
 import datetime
 import math
 from support_ai.dao.dao_exceptions import DAOObjectNotFoundException
@@ -22,7 +21,7 @@ from support_ai.gitlab.remote_loader import RemoteGitlabLoader
 from support_ai.llm.encoders.base_encoder import BaseEncoder
 from support_ai.llm.generators.base_generator import BaseGenerator
 from support_ai.llm.rerankers.base_reranker import BaseReranker
-from support_ai.rag.answer_comparator import AnswerComparatorConfig
+from support_ai.rag.answer_comparator import AnswerComparator, AnswerComparatorConfig
 from support_ai.rag.context import get_context, get_context_to_update
 from support_ai.rag.dtos import (
     RAGAskOptions,
@@ -32,6 +31,7 @@ from support_ai.rag.dtos import (
     RAGPushMessagesOptions,
     RAGQueryDialogOptions,
     RAGQueryDialogResponse,
+    RAGReviewSubanswerMark,
     RAGSubanswer,
     RAGDialogStates,
     RAGReviewOptions,
@@ -79,7 +79,7 @@ class RAGConfig(BaseModel):
     approvement_bonus_degradation : float = 0.3
     regeneration_fine : float = 3
     regeneration_fine_degradation : float = 0.4
-    mistake_fine : float = 4
+    replaced_fine : float = 4
     mistake_fine_degradation : float = 0.4
     max_rating : float
     min_rating : float
@@ -117,12 +117,13 @@ class RAG:
     config : RAGConfig
     intent_resolver : IntentResolver
     request_splitter : RequestSplitter
+    answer_comparator : AnswerComparator
     stop_words_collection : int
 
     def __init__(self, generator : BaseGenerator, encoder : BaseEncoder,
                  reranker : BaseReranker | None, quan_dao : BaseQuanDAO,
-                 dialog_dao : BaseDialogDAO):
-        self.config = RAG.extract_config()
+                 dialog_dao : BaseDialogDAO, config : RAGConfig):
+        self.config = config
         self.generator = generator
         self.encoder = encoder
         self.reranker = reranker
@@ -131,12 +132,9 @@ class RAG:
         self.sys_prompt = self.config.system_prompt.strip()
         self.intent_resolver = IntentResolver(generator, self.config.intents)
         self.request_splitter = RequestSplitter(generator, dialog_dao, self.config.request_split)
+        self.answer_comparator = AnswerComparator(encoder, self.config.answer_comp)
 
         self.stop_words_collection = generator.add_stop_words_collection(["Вопрос пользователя:", "Конец ответа", "Пример"])
-
-    @staticmethod
-    def extract_config() -> RAGConfig:
-        return RAGConfig.model_validate(settings.get("rag") or {})
 
     def change_sys_prompt(self, prompt: str):
         """
@@ -268,6 +266,45 @@ class RAG:
             ids=subans.quan_ids,
         )
 
+    def __validate_quan_rating(self, quan : Quan):
+        if quan.rating > self.config.max_rating:
+            quan.rating = self.config.max_rating
+        if quan.rating < self.config.min_rating:
+            quan.rating = self.config.min_rating
+
+    def __process_subanswer_marks(self, subanswer_map : dict[int, DialogSubanswer], marked_subanswers : list[RAGReviewSubanswer]):
+        if subanswer_map and marked_subanswers:
+            example_ids : set[str] = set([])
+            for subans in subanswer_map.values():
+                example_ids.update(subans.quan_ids)
+            original_quans = self.quan_dao.search_by_ids(list(example_ids))
+            quan_map = {i.id : Quan(i.quan.question, i.quan.answer, i.quan.rating, i.quan.rating_updated) for i in original_quans}
+
+            changed_quans : set[str] = set()
+            for marked_subans in marked_subanswers:
+                dao_subans = subanswer_map[marked_subans.subans_id]
+                if dao_subans.quan_ids:
+                    match marked_subans.mark:
+                        case RAGReviewSubanswerMark.CONFIRMED:
+                            continue
+                        case RAGReviewSubanswerMark.APPROVED:
+                            bonus = self.config.approvement_bonus
+                        case RAGReviewSubanswerMark.REPLACED:
+                            bonus = -self.config.replaced_fine
+                    
+                    quan_ids = dao_subans.quan_ids
+                    changed_quans.update(quan_ids)
+                    quans = [quan_map[i] for i in quan_ids]
+                    rewards = self.answer_comparator.compare(dao_subans.answer, quans)
+                    for quan, reward in zip(quans, rewards):
+                        final_reward = reward * bonus
+                        quan.rating += final_reward
+            for quan_id in changed_quans:
+                quan = quan_map[quan_id]
+                quan.rating_updated = datetime.date.today()
+                self.__validate_quan_rating(quan)
+                self.quan_dao.update_answer(quan_id, quan)
+
     def ask(self, options : RAGAskOptions) -> RAGAskResponse:
         """
         Метод, принимающий новые запросы от пользователя в указанном диалоге.
@@ -337,6 +374,7 @@ class RAG:
                         full_answer += subanswer_map[item.subans_id].answer
                     else:
                         full_answer += item.correct_answer
+            self.__process_subanswer_marks(subanswer_map, [i for i in options.content if isinstance(i, RAGReviewSubanswer)])
 
             self.dialog_dao.add_messages(options.dialog_id, [DialogMessage(0, options.dialog_id, full_answer, DialogMessageOrigins.SUPPORT)])
             self.dialog_dao.set_subanswers(dialog.dialog_id, [])
@@ -562,7 +600,7 @@ class RAG:
         """
         self.__reward_quans(
             ids=ids,
-            bonus=self.config.mistake_fine,
+            bonus=self.config.replaced_fine,
             degradation=self.config.mistake_fine_degradation,
             is_positive=False
         )
