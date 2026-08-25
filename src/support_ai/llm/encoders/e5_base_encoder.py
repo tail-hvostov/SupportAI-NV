@@ -1,7 +1,6 @@
 from support_ai.llm.encoders.base_encoder import *
 from sentence_transformers import SentenceTransformer
 import torch
-from support_ai.config import settings
 from typing import Literal
 from pydantic import BaseModel
 
@@ -20,9 +19,7 @@ class E5BaseEncoder(BaseEncoder):
     batch_chunk_size : int
     main_device : str
 
-    def __init__(self):
-        config = E5BaseEncoderConfig.model_validate(settings.get("e5_base_encoder") or {})
-
+    def __init__(self, config : E5BaseEncoderConfig):
         self.batch_device = config.batch_device
         self.batch_chunk_size = config.batch_chunk_size
 

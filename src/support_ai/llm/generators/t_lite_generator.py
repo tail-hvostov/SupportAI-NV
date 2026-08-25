@@ -1,6 +1,5 @@
 from support_ai.llm.generators.base_generator import BaseGenerator
 from llama_cpp import Llama
-from support_ai.config import settings
 from pydantic import BaseModel
 
 class TLiteGeneratorConfig(BaseModel):
@@ -21,9 +20,7 @@ class TLiteGenerator(BaseGenerator):
 
     STANDARD_STOP_WORDS : list[str] = ["[INST]", "[/INST]"]
 
-    def __init__(self):
-        config = TLiteGeneratorConfig.model_validate(settings.get("tlite_generator") or {})
-
+    def __init__(self, config : TLiteGeneratorConfig):
         #verbose - отображение логов (В данном случае нету)
         self.llm = Llama(
             model_path=config.model_path,

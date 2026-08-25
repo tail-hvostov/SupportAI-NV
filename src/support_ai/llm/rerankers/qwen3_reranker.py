@@ -1,6 +1,5 @@
 from support_ai.llm.rerankers.base_reranker import *
 from sentence_transformers import CrossEncoder
-from support_ai.config import settings
 from typing import Literal
 import torch
 
@@ -15,9 +14,7 @@ class Qwen3Reranker(BaseReranker):
     model : CrossEncoder
     main_device : str
 
-    def __init__(self):
-        config = Qwen3RerankerConfig.model_validate(settings.get("qwen3_reranker") or {})
-
+    def __init__(self, config : Qwen3RerankerConfig):
         device = config.device
         if device == "cuda":
             if torch.cuda.is_available():
