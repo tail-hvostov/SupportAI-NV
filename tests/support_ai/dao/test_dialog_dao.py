@@ -215,3 +215,47 @@ def test_pop_messages(dao_type):
     messages = instance.get_last_messages(dialog.dialog_id)
     assert 1 == len(messages), "There must be one message."
     assert messages[0].content == "lorem"
+
+@pytest.mark.parametrize(**test_params)
+def test_get_subanswer(dao_type):
+    instance : BaseDialogDAO = dao_type()
+    
+    sample = Dialog(0, DialogStates.REVIEW, 4)
+    dialog = instance.create_dialog(sample)
+    quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit", ["xxx"]),
+                DialogSubanswer(0, dialog.dialog_id, "amet", "sit", ["yyy", "zzz"])]
+
+    instance.set_subanswers(dialog.dialog_id, quans)
+    
+    subanswers = instance.get_subanswers(dialog.dialog_id)
+    exp_subans = subanswers[1]
+
+    act_subans = instance.get_subanswer(exp_subans.subans_id)
+    assert act_subans == exp_subans, "Values must be equal."
+
+    instance.set_subanswers(dialog.dialog_id, quans)
+    with pytest.raises(DAOObjectNotFoundException):
+        instance.get_subanswer(exp_subans.subans_id)
+
+@pytest.mark.parametrize(**test_params)
+def test_subanswer_existence(dao_type):
+    instance : BaseDialogDAO = dao_type()
+        
+    sample = Dialog(0, DialogStates.REVIEW, 4)
+    dialog = instance.create_dialog(sample)
+    quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit", ["xxx"]),
+                DialogSubanswer(0, dialog.dialog_id, "amet", "sit", ["yyy", "zzz"])]
+
+    instance.set_subanswers(dialog.dialog_id, quans)
+    subanswers = instance.get_subanswers(dialog.dialog_id)
+    exp_subans = subanswers[1]
+    instance.set_subanswers(dialog.dialog_id, quans)
+    with pytest.raises(DAOObjectNotFoundException):
+        instance.get_subanswer(exp_subans.subans_id)
+
+    instance.set_subanswers(dialog.dialog_id, quans)
+    subanswers = instance.get_subanswers(dialog.dialog_id)
+    exp_subans = subanswers[1]
+    instance.delete_dialog(dialog.dialog_id)
+    with pytest.raises(DAOObjectNotFoundException):
+        instance.get_subanswer(exp_subans.subans_id)

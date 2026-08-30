@@ -20,12 +20,14 @@ class MemDialogDAO(BaseDialogDAO):
     msg_counter : int
     subans_counter : int
     dialogs : dict[int, DialogContext]
+    subans_map : dict[int, DialogSubanswer]
 
     def __init__(self):
         self.dialog_counter = 0
         self.msg_counter = 0
         self.subans_counter = 0
         self.dialogs = {}
+        self.subans_map = {}
 
     def get_last_messages(self, dialog_id : int, count : int | None = None) -> list[DialogMessage]:
         if dialog_id not in self.dialogs:
@@ -57,6 +59,10 @@ class MemDialogDAO(BaseDialogDAO):
     def delete_dialog(self, dialog_id : int):
         if dialog_id not in self.dialogs:
             raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")
+
+        context  = self.dialogs[dialog_id]
+        for subans in context.subanswers:
+            self.subans_map.pop(subans.subans_id)
         self.dialogs.pop(dialog_id)
 
     def get_subanswers(self, dialog_id : int) -> list[DialogSubanswer]:
@@ -94,8 +100,17 @@ class MemDialogDAO(BaseDialogDAO):
             raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")
         context  = self.dialogs[dialog_id]
 
+        for subans in context.subanswers:
+            self.subans_map.pop(subans.subans_id)
+
         ans = deepcopy(subanswers)
         for a in ans:
             self.subans_counter += 1
             a.subans_id = self.subans_counter
+            self.subans_map[a.subans_id] = a
         context.subanswers = ans
+
+    def get_subanswer(self, subans_id : int) -> DialogSubanswer:
+        if subans_id not in self.subans_map:
+            raise DAOObjectNotFoundException(f"There is not a subanswer with id={subans_id}")
+        return deepcopy(self.subans_map[subans_id])
