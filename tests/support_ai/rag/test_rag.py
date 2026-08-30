@@ -519,7 +519,7 @@ def test_review_rating_adjustments(rag_mem_dial_mem_quan_without_fading):
 
     options = RAGReviewOptions(dialog.dialog_id, False,
                                [RAGReviewSubanswer(subans_ids[0], None, None, RAGReviewSubanswerMark.APPROVED),
-                                RAGReviewSubanswer(subans_ids[1], questions[1], "Чтобы восстановить студенческий билет, нужно обратиться в свой деканат.", RAGReviewSubanswerMark.REPLACED),
+                                RAGReviewSubanswer(subans_ids[1], questions[1] + '?', "Чтобы восстановить студенческий билет, нужно обратиться в свой деканат.", RAGReviewSubanswerMark.REPLACED),
                                 RAGReviewSubanswer(subans_ids[2], None, None, RAGReviewSubanswerMark.CONFIRMED)])
     rag.review(options)
 
@@ -663,3 +663,39 @@ def test_review_rating_date_update(rag_mem_dial_mem_quan_without_fading):
 
     updated_quans = [quan_dao.search_by_question(q) for q in questions]
     assert updated_quans[0].quan.rating_updated == datetime.date.today(), "The date of the last rating update must be updated."
+
+def test_review_new_quan(rag_mem_dial_mem_quan_without_fading):
+    rag : RAG = rag_mem_dial_mem_quan_without_fading
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+    quan_dao : BaseQuanDAO = rag.quan_dao
+
+    msg = "Как войти в eduroam? Можете также подсказать, как восстановить студенческий билет? " \
+            "Студент тут спрашивает. Сделайте ещё выгрузку отчисленных за 2026 год."
+    questions = [
+        "Как войти в eduroam?",
+        "Как восстановить студенческий билет?",
+        "Сделать выгрузку отчисленных за 2026 год."
+    ]
+    answers = [
+        "Используйте логин в " \
+        "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+        "билета, и пароль от ИИС.",
+        "Положите компьютерную мышь под подушку, три раза похлопайте - и всё будет.",
+        "Выгрузка сделана."
+    ]
+
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg, DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, i[0], i[1], []) for i in zip(questions, answers)])
+    subans_ids = [i.subans_id for i in dialog_dao.get_subanswers(dialog.dialog_id)]
+
+    options = RAGReviewOptions(dialog.dialog_id, False,
+                                [RAGReviewSubanswer(subans_ids[0], questions[0], "Решай проблему сам.", RAGReviewSubanswerMark.APPROVED),
+                                RAGReviewSubanswer(subans_ids[1], questions[1], "Чтобы восстановить студенческий билет, нужно обратиться в свой деканат.", RAGReviewSubanswerMark.REPLACED),
+                                RAGReviewSubanswer(subans_ids[2], questions[2], "Решай проблему сам.", RAGReviewSubanswerMark.CONFIRMED)])
+    rag.review(options)
+
+    quans = [quan_dao.search_by_question(q) for q in questions]
+    assert quans[0] is None, "New quans should not be created for APPROVED."
+    assert quans[1] is not None, "New quans should be created for REPLACED."
+    assert quans[2] is None, "New quans should not be created for CONFIRMED."

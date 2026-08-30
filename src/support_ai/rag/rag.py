@@ -299,6 +299,13 @@ class RAG:
                     for quan, reward in zip(quans, rewards):
                         final_reward = reward * bonus
                         quan.rating += final_reward
+
+                if (marked_subans.mark == RAGReviewSubanswerMark.REPLACED) and (marked_subans.correct_question is not None) \
+                        and (marked_subans.correct_answer is not None):
+                    self.add_answers(
+                        [marked_subans.correct_question],
+                        [marked_subans.correct_answer]
+                    )
             for quan_id in changed_quans:
                 quan = quan_map[quan_id]
                 quan.rating_updated = datetime.date.today()
