@@ -81,3 +81,10 @@ class BaseDialogDAO(ABC):
         Находит промежуточный ответ по его id.
         """
         pass
+
+    @abstractmethod
+    def update_subanswer(self, subans : DialogSubanswer):
+        """
+        Обновляет указанный промежуточный ответ.
+        """
+        pass

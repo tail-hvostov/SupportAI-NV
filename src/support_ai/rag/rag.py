@@ -32,6 +32,7 @@ from support_ai.rag.dtos import (
     RAGQueryDialogOptions,
     RAGQueryDialogResponse,
     RAGRegenerateOptions,
+    RAGRegenerateStrategies,
     RAGReviewSubanswerMark,
     RAGSubanswer,
     RAGDialogStates,
@@ -451,7 +452,15 @@ class RAG:
         """
         Метод для перегенерации отдельных промежуточных ответов.
         """
-        pass
+        try:
+            subans = self.dialog_dao.get_subanswer(options.subans_id)
+
+            if options.strategy == RAGRegenerateStrategies.FINE:
+                pass
+            else:
+                pass
+        except DAOObjectNotFoundException as e:
+            raise ServiceObjectNotFoundException(e.message)
     
     def wipe(self):
         """

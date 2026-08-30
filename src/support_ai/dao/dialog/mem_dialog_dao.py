@@ -114,3 +114,14 @@ class MemDialogDAO(BaseDialogDAO):
         if subans_id not in self.subans_map:
             raise DAOObjectNotFoundException(f"There is not a subanswer with id={subans_id}")
         return deepcopy(self.subans_map[subans_id])
+
+    def update_subanswer(self, subans : DialogSubanswer):
+        if subans.subans_id not in self.subans_map:
+            raise DAOObjectNotFoundException(f"There is not a subanswer with id={subans.subans_id}")
+        ins = deepcopy(subans)
+
+        context  = self.dialogs[subans.dialog_id]
+        old = self.subans_map[subans.subans_id]
+
+        context.subanswers[context.subanswers.index(old)] = ins
+        self.subans_map[subans.subans_id] = ins

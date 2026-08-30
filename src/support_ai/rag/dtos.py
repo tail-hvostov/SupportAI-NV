@@ -117,6 +117,6 @@ class RAGRegenerateStrategies(str, Enum):
 
 @dataclass
 class RAGRegenerateOptions:
-    dialog_id : int = Field(description="id диалога.")
+    subans_id : int = Field(description="id промежуточного ответа.")
     correct_question : str | None = Field(default=None, description="Корректная формулировка промежуточного запроса.")
     strategy : RAGRegenerateStrategies = Field(default=RAGRegenerateStrategies.SAMPLING, description="Способ перегенерации.")

@@ -259,3 +259,32 @@ def test_subanswer_existence(dao_type):
     instance.delete_dialog(dialog.dialog_id)
     with pytest.raises(DAOObjectNotFoundException):
         instance.get_subanswer(exp_subans.subans_id)
+
+@pytest.mark.parametrize(**test_params)
+def test_update_subanswer(dao_type):
+    instance : BaseDialogDAO = dao_type()
+    
+    sample = Dialog(0, DialogStates.REVIEW, 4)
+    dialog = instance.create_dialog(sample)
+    quans = [DialogSubanswer(0, dialog.dialog_id, "dolor", "sit", ["xxx"]),
+                DialogSubanswer(0, dialog.dialog_id, "amet", "sit", ["yyy", "zzz"])]
+
+    instance.set_subanswers(dialog.dialog_id, quans)
+    
+    subanswers = instance.get_subanswers(dialog.dialog_id)
+    test_subans = subanswers[1]
+    test_subans.question = "qqq"
+    test_subans.answer = "sss"
+    test_subans.quan_ids = []
+    instance.update_subanswer(test_subans)
+
+    act_subans = instance.get_subanswer(test_subans.subans_id)
+    assert act_subans == test_subans, "Subanswer should have been updated."
+
+    new_subanswers = instance.get_subanswers(dialog.dialog_id)
+    assert len(new_subanswers) == len(subanswers)
+    new_subanswers.index(test_subans)
+
+    instance.delete_dialog(dialog.dialog_id)
+    with pytest.raises(DAOObjectNotFoundException):
+        instance.update_subanswer(test_subans)
