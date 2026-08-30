@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from support_ai.rag.dtos import (
     RAGAskOptions,
     RAGAskResponse,
@@ -13,7 +13,6 @@ from support_ai.rag.rag import (
     RAGRegenerationOptions,
     RAGChatReply
 )
-from support_ai.structs.dialog_quan import DialogQuan
 
 class AskBody(BaseModel, RAGAskOptions):
     pass
@@ -52,10 +51,6 @@ class UpdateQuanBody(BaseModel):
 
 class RegenerateAnswerBody(RAGRegenerationOptions):
     pass
-
-class MistakeReportBody(BaseModel):
-    correct_result : DialogQuan
-    ids : list[str] = Field(description="Рейтинг указанных вопросов-ответов будет понижен.")
 
 class ParseAttachmentForm(RAGGitlabLoadingOptions):
     pass

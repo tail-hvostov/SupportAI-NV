@@ -15,7 +15,6 @@ from support_ai.web.schemas import (
     UpdateQuansBody,
     UpdateQuanBody,
     RegenerateAnswerBody,
-    MistakeReportBody,
     ParseAttachmentForm,
     ChatResponse,
     ErrorResponse
@@ -219,19 +218,6 @@ def regenerate_answer(json : RegenerateAnswerBody):
         res = rag.regenerate_answer(json)
     response = ChatResponse(**res.model_dump())
     return jsonify(response.model_dump()), 200
-
-@api_bp.route('/mistake_report', methods=['POST'])
-@api.validate(
-    json=MistakeReportBody,
-    resp=Response(HTTP_204=None)
-)
-def mistake_report(json : MistakeReportBody):
-    """
-    Понижает рейтинг для указанных вопросов-ответов и записывает новый правильный вопрос-ответ.
-    """
-    with lock:
-        rag.mistake_report(json.correct_result, json.ids)
-    return "", 204
 
 @api_bp.route('/parse_attachment', methods=['PUT'])
 @api.validate(

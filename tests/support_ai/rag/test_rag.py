@@ -523,7 +523,7 @@ def test_review_rating_adjustments(rag_mem_dial_mem_quan_without_fading):
                                 RAGReviewSubanswer(subans_ids[2], None, None, RAGReviewSubanswerMark.CONFIRMED)])
     rag.review(options)
 
-    updated_quans = [quan_dao.search_by_question(q) for q in questions]
+    updated_quans = quan_dao.search_by_ids(quan_ids)
     assert updated_quans[0].quan.rating > rag_config.manual_rating, "Rating should have been increased for APPROVED."
     assert updated_quans[1].quan.rating < rag_config.manual_rating, "Rating should have been decreased for REPLACED."
     assert updated_quans[2].quan.rating == rag_config.manual_rating, "Rating should not be changed for CONFIRMED."
@@ -627,7 +627,7 @@ def test_review_rating_bounds(rag_mem_dial_mem_quan_without_fading):
                                 RAGReviewSubanswer(subans_ids[1], questions[1], "Чтобы восстановить студенческий билет, нужно обратиться в свой деканат.", RAGReviewSubanswerMark.REPLACED)])
     rag.review(options)
 
-    updated_quans = [quan_dao.search_by_question(q) for q in questions]
+    updated_quans = quan_dao.search_by_ids(quan_ids)
     assert updated_quans[0].quan.rating == rag_config.max_rating, "Upper rating bound exceeded."
     assert updated_quans[1].quan.rating == rag_config.min_rating, "Lower rating bound exceeded."
 

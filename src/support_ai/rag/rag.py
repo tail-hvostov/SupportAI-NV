@@ -587,29 +587,3 @@ class RAG:
                 raise ServiceNotImplementedException(f"Strategy \"{options.strategy}\" is not implemented.") # pyright: ignore[reportUnreachable]
         result.attempt = options.attempt + 1
         return result
-    
-    def mistake_report(self, correct_result : DialogQuan, ids : list[str]):
-        """
-        Метод для отчёта о ручном вводе правильного ответа. Принимает структуру
-        с правильным ответом. Если присутствует расширенный ответ и он не устраивает
-        сотрудника, его можно заменить. Остальные поля необходимо заполнить
-        данными из результата генерации ответа без изменений.
-
-        Для избавления от сложности я решил REGENERATE здесь отбрасывать.
-        """
-        self.__reward_quans(
-            ids=ids,
-            bonus=self.config.replaced_fine,
-            degradation=self.config.mistake_fine_degradation,
-            is_positive=False
-        )
-        match (correct_result.question_intent):
-            case QuestionIntents.SEARCH | QuestionIntents.FOLLOWUP:
-                if correct_result.extended_question is not None:
-                    question = correct_result.extended_question
-                else:
-                    question = correct_result.question
-            case _:
-                question = None
-        if question is not None:
-            self.add_answers([correct_result.question], [correct_result.answer])
