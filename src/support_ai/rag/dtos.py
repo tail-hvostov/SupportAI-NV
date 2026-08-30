@@ -108,3 +108,15 @@ class RAGQueryDialogResponse:
 class RAGPushMessagesOptions:
     dialog_id : int = Field(description="id диалога.")
     messages : list[RAGDialogMessage] = Field(description="Список новых сообщений.", min_length=1)
+
+class RAGRegenerateStrategies(str, Enum):
+    FINE = "approved"
+    """Перегенерация ответов за счёт штрафов."""
+    SAMPLING = "replaced"
+    """Переформулировка ответа с помощью сэмплирования."""
+
+@dataclass
+class RAGRegenerateOptions:
+    dialog_id : int = Field(description="id диалога.")
+    correct_question : str | None = Field(default=None, description="Корректная формулировка промежуточного запроса.")
+    strategy : RAGRegenerateStrategies = Field(default=RAGRegenerateStrategies.SAMPLING, description="Способ перегенерации.")

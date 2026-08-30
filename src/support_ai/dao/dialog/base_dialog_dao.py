@@ -74,3 +74,10 @@ class BaseDialogDAO(ABC):
         Устанавливает список промежуточных ответов для диалога.
         """
         pass
+
+    @abstractmethod
+    def get_subanswer(self, subans_id : int) -> DialogSubanswer:
+        """
+        Находит промежуточный ответ по его id.
+        """
+        pass
