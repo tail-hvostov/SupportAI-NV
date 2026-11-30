@@ -1,5 +1,6 @@
 from enum import Enum
 import asyncio
+import random
 from pydantic import BaseModel, Field
 import datetime
 import math
@@ -274,6 +275,17 @@ class RAG:
         if quan.rating < self.config.min_rating:
             quan.rating = self.config.min_rating
 
+    def __inc_quan_bonuses(self, quans : list[Quan], bonus : float, answer : str):
+        """
+        Метод обновляет значение в датаклассах.
+        Он не обращается к DAO.
+        """
+        rewards = self.answer_comparator.compare(answer, quans)
+        for quan, reward in zip(quans, rewards):
+            final_reward = reward * bonus
+            quan.rating += final_reward
+            quan.rating_updated = datetime.date.today()
+
     def __process_subanswer_marks(self, subanswer_map : dict[int, DialogSubanswer], marked_subanswers : list[RAGReviewSubanswer]):
         if subanswer_map and marked_subanswers:
             example_ids : set[str] = set([])
@@ -297,10 +309,7 @@ class RAG:
                     quan_ids = dao_subans.quan_ids
                     changed_quans.update(quan_ids)
                     quans = [quan_map[i] for i in quan_ids]
-                    rewards = self.answer_comparator.compare(dao_subans.answer, quans)
-                    for quan, reward in zip(quans, rewards):
-                        final_reward = reward * bonus
-                        quan.rating += final_reward
+                    self.__inc_quan_bonuses(quans, bonus, dao_subans.answer)
 
                 if (marked_subans.mark == RAGReviewSubanswerMark.REPLACED) and (marked_subans.correct_question is not None) \
                         and (marked_subans.correct_answer is not None):
@@ -310,7 +319,6 @@ class RAG:
                     )
             for quan_id in changed_quans:
                 quan = quan_map[quan_id]
-                quan.rating_updated = datetime.date.today()
                 self.__validate_quan_rating(quan)
                 self.quan_dao.update_answer(quan_id, quan)
 
@@ -454,11 +462,24 @@ class RAG:
         """
         try:
             subans = self.dialog_dao.get_subanswer(options.subans_id)
+            question = subans.question if options.correct_question is None else options.correct_question
 
             if options.strategy == RAGRegenerateStrategies.FINE:
-                pass
+                db_quans = self.quan_dao.search_by_ids(subans.quan_ids)
+                quans = [i.quan for i in db_quans]
+                self.__inc_quan_bonuses(quans, -self.config.regeneration_fine, subans.answer)
+                for quan in db_quans:
+                    self.__validate_quan_rating(quan.quan)
+                    self.quan_dao.update_answer(quan.id, quan.quan)
+                new_subans = self.__answer_full_search(subans.dialog_id, question)
             else:
-                pass
+                quans = self.quan_dao.search_by_ids(subans.quan_ids)
+                random.shuffle(quans)
+                new_subans = self.__make_chat_reply(subans.dialog_id, question, quans)
+            
+            new_subans.subans_id = subans.subans_id
+            self.dialog_dao.update_subanswer(new_subans)
+            return RAGSubanswer(new_subans.subans_id, new_subans.question, new_subans.answer)
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
     

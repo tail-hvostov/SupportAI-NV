@@ -19,6 +19,8 @@ from support_ai.rag.dtos import (
     RAGDialogMessageOrigins,
     RAGPushMessagesOptions,
     RAGQueryDialogOptions,
+    RAGRegenerateOptions,
+    RAGRegenerateStrategies,
     RAGSubanswer,
     RAGDialogStates,
     RAGReviewOptions,
@@ -699,3 +701,75 @@ def test_review_new_quan(rag_mem_dial_mem_quan_without_fading):
     assert quans[0] is None, "New quans should not be created for APPROVED."
     assert quans[1] is not None, "New quans should be created for REPLACED."
     assert quans[2] is None, "New quans should not be created for CONFIRMED."
+
+def test_regenerate_fine(rag_mem_dial_mem_quan_without_fading):
+    rag : RAG = rag_mem_dial_mem_quan_without_fading
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+    quan_dao : BaseQuanDAO = rag.quan_dao
+
+    msg = "Как войти в eduroam?"
+
+    questions = [
+        "Как войти в eduroam?",
+        "Не могу войти в eduroam?"
+    ]
+    answers = [
+        "Используйте логин в " \
+        "формате XXXXXXXX@bsuir.by, где XXXXXXXX - номер Вашего студенческого " \
+        "билета, и пароль от ИИС.",
+        "Поплачьте в подушку - мы ничего сделать не можем."
+    ]
+
+    rag.add_answers(questions, answers)
+    old_quans = [quan_dao.search_by_question(q) for q in questions]
+    
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg, DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, msg, answers[0], [i.id for i in old_quans])])
+    subans = dialog_dao.get_subanswers(dialog.dialog_id)[0]
+
+    rag.regenerate(RAGRegenerateOptions(subans.subans_id, None, RAGRegenerateStrategies.FINE))
+    new_quans = [quan_dao.search_by_question(q) for q in questions]
+
+    assert new_quans[0].quan.rating < old_quans[0].quan.rating, "FINE strategy must reduce rating."
+    assert new_quans[1].quan.rating > new_quans[0].quan.rating, "Fines must be issued according to similarity."
+
+def test_regenerate_sampling(rag_mem_dial_mem_quan_without_fading):
+    rag : RAG = rag_mem_dial_mem_quan_without_fading
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+    quan_dao : BaseQuanDAO = rag.quan_dao
+
+    msg = "Не получается войти в eduroam"
+
+    questions = [
+        "Как войти в eduroam?",
+        "Не могу войти в eduroam",
+        "Не могу подключиться к eduroam"
+    ]
+    answers = [
+        "Логин для eduroam - это ваш студенческий билет с @bsuir.by, а пароль совпадает с тем, что у вас в ИИС.",
+        "Как вы вводили данные? Логин - это ваша студенческая почта, а пароль из ИИС.",
+        "Здравствуйте. Сеть eduroam временно недоступна. Сейчас проводятся технические работы."
+    ]
+
+    rag.add_answers(questions, answers)
+    old_quans = [quan_dao.search_by_question(q) for q in questions]
+    
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg, DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, msg, answers[0], [i.id for i in old_quans])])
+    subans = dialog_dao.get_subanswers(dialog.dialog_id)[0]
+
+    ans1 = rag.regenerate(RAGRegenerateOptions(subans.subans_id, None, RAGRegenerateStrategies.SAMPLING))
+    new_quans = [quan_dao.search_by_question(q) for q in questions]
+
+    assert new_quans[0].quan.rating == old_quans[0].quan.rating, "SAMPLING strategy must not affect rating."
+    assert new_quans[1].quan.rating == old_quans[1].quan.rating, "SAMPLING strategy must not affect rating."
+
+    test_answers = set()
+    test_answers.add(ans1.answer)
+
+    for _ in range(8):
+        test_answers.add(rag.regenerate(RAGRegenerateOptions(subans.subans_id, None, RAGRegenerateStrategies.SAMPLING)).answer)
+
+    assert len(test_answers) > 1, "Regeneration results should be different."
