@@ -8,13 +8,14 @@ from support_ai.web.schemas import (
     PushMessagesBody,
     QueryDialogBody,
     QueryDialogResponse,
+    RegenerateBody,
+    RegenerateResponse,
     ResetDialogBody,
     ReviewBody,
     ReviewResponse,
     SysPromptBody,
     UpdateQuansBody,
     UpdateQuanBody,
-    RegenerateAnswerBody,
     ParseAttachmentForm,
     ChatResponse,
     ErrorResponse
@@ -204,19 +205,19 @@ def update_qa(json : UpdateQuanBody):
         rag.update_quan(json.question, json.answer)
     return "", 204
 
-@api_bp.route('/regenerate_answer', methods=['POST'])
+@api_bp.route('/regenerate', methods=['POST'])
 @api.validate(
-    json=RegenerateAnswerBody,
-    resp=Response(HTTP_200=ChatResponse)
+    json=RegenerateBody,
+    resp=Response(HTTP_200=ChatResponse, HTTP_404=ErrorResponse)
 )
-def regenerate_answer(json : RegenerateAnswerBody):
+def regenerate(json : RegenerateBody):
     """
     Отдаёт новый ответ на вопрос.
     В зависимости от стратегии указанные вопросы-ответы могут быть оштрафованы.
     """
     with lock:
-        res = rag.regenerate_answer(json)
-    response = ChatResponse(**res.model_dump())
+        res = rag.regenerate(json)
+    response = RegenerateResponse(**__dump_dataclass(res))
     return jsonify(response.model_dump()), 200
 
 @api_bp.route('/parse_attachment', methods=['PUT'])

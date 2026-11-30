@@ -5,12 +5,13 @@ from support_ai.rag.dtos import (
     RAGPushMessagesOptions,
     RAGQueryDialogOptions,
     RAGQueryDialogResponse,
+    RAGRegenerateOptions,
     RAGReviewOptions,
-    RAGReviewResponse
+    RAGReviewResponse,
+    RAGSubanswer
 )
 from support_ai.rag.rag import (
     RAGGitlabLoadingOptions,
-    RAGRegenerationOptions,
     RAGChatReply
 )
 
@@ -49,7 +50,7 @@ class UpdateQuanBody(BaseModel):
     question : str
     answer : str
 
-class RegenerateAnswerBody(RAGRegenerationOptions):
+class RegenerateBody(BaseModel, RAGRegenerateOptions):
     pass
 
 class ParseAttachmentForm(RAGGitlabLoadingOptions):
@@ -65,6 +66,9 @@ class ReviewResponse(BaseModel, RAGReviewResponse):
     pass
 
 class QueryDialogResponse(BaseModel, RAGQueryDialogResponse):
+    pass
+
+class RegenerateResponse(BaseModel, RAGSubanswer):
     pass
 
 class ErrorResponse(BaseModel):
