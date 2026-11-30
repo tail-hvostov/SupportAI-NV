@@ -10,10 +10,7 @@ from support_ai.rag.dtos import (
     RAGReviewResponse,
     RAGSubanswer
 )
-from support_ai.rag.rag import (
-    RAGGitlabLoadingOptions,
-    RAGChatReply
-)
+from support_ai.rag.rag import RAGGitlabLoadingOptions
 
 class AskBody(BaseModel, RAGAskOptions):
     pass
@@ -54,9 +51,6 @@ class RegenerateBody(BaseModel, RAGRegenerateOptions):
     pass
 
 class ParseAttachmentForm(RAGGitlabLoadingOptions):
-    pass
-
-class ChatResponse(RAGChatReply):
     pass
 
 class AskResponse(BaseModel, RAGAskResponse):

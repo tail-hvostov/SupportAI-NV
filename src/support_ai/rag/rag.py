@@ -1,4 +1,3 @@
-from enum import Enum
 import asyncio
 import random
 from pydantic import BaseModel, Field
@@ -42,22 +41,9 @@ from support_ai.rag.dtos import (
     RAGReviewResponse,
     RAGReviewSubanswer
 )
-from support_ai.rag.intent_resolver import IntentResolver, IntentResolverConfig
 from support_ai.rag.quan_compression import compress_quans
 from support_ai.rag.request_splitter import RequestSplitter, RequestSplitterConfig
-from support_ai.structs.dialog_quan import DialogQuan
-from support_ai.structs.question_intents import QuestionIntents
 from support_ai.web.service_exceptions import ServiceConflictException, ServiceFailedDependencyException, ServiceObjectNotFoundException
-
-IDS_FIELD_DESCRIPTION = "Список ключей использованных вопросов-ответов. " \
-                        "Их порядок важен. Возвращается методами, " \
-                        "генерирующими ответы и не хранится на сервере."
-ATTEMPT_FIELD_DESCRIPTION = "Номер попытки, обновляемый сервером."
-
-class RAGChatReply(BaseModel):
-    result : DialogQuan
-    ids : list[str] = Field(description=IDS_FIELD_DESCRIPTION)
-    attempt : int = Field(ge=0, default=0, description=ATTEMPT_FIELD_DESCRIPTION)
 
 class RAGGitlabLoadingOptions(IssueTrialOptions):
     compression_needed : bool = True
@@ -70,7 +56,6 @@ class RAGConfig(BaseModel):
     reranker_threshold : float
     update_quans_threshold : float
     system_prompt : str
-    intents : IntentResolverConfig
     request_split : RequestSplitterConfig
     answer_comp: AnswerComparatorConfig
     manual_rating : float
@@ -91,23 +76,6 @@ class RAGConfig(BaseModel):
     no_answer_response : str
     clarify_response : str
 
-class RAGRegenerationStrategies(str, Enum):
-    FINE = "fine"
-    SHIFT = "shift"
-
-class RAGDialogSession(BaseModel):
-    history : list[DialogQuan] = Field(default=[], description="Массив сообщений из диалога с поддержкой. "
-                                                                "Формируется на клиенте. Включает высказывания "
-                                                                "с обеих сторон в порядке их отправления. "
-                                                                "Последний вопрос сюда включаться не должен.")
-    prev_ids : list[str] = Field(default=[], description=IDS_FIELD_DESCRIPTION)
-
-class RAGRegenerationOptions(RAGDialogSession):
-    prev_result : DialogQuan = Field(description="Результат предыдущей попытки генерации. Не включается в history")
-    prev_ids : list[str] = Field(description=IDS_FIELD_DESCRIPTION)
-    strategy : RAGRegenerationStrategies = RAGRegenerationStrategies.FINE
-    attempt : int = Field(ge=0, default=0, description=ATTEMPT_FIELD_DESCRIPTION)
-
 class RAG:
     """Основной класс RAG-системы."""
 
@@ -118,7 +86,6 @@ class RAG:
     dialog_dao : BaseDialogDAO
     sys_prompt : str
     config : RAGConfig
-    intent_resolver : IntentResolver
     request_splitter : RequestSplitter
     answer_comparator : AnswerComparator
     stop_words_collection : int
@@ -133,7 +100,6 @@ class RAG:
         self.quan_dao = quan_dao
         self.dialog_dao = dialog_dao
         self.sys_prompt = self.config.system_prompt.strip()
-        self.intent_resolver = IntentResolver(generator, self.config.intents)
         self.request_splitter = RequestSplitter(generator, dialog_dao, self.config.request_split)
         self.answer_comparator = AnswerComparator(encoder, self.config.answer_comp)
 
@@ -178,13 +144,6 @@ class RAG:
     @staticmethod
     def __format_reranker_passage(quan : Quan) -> str:
         return f"Вопрос:\n{quan.question}\nОтвет:\n{quan.answer}"
-    
-    @staticmethod
-    def __extract_actual_history(history : list[DialogQuan]) -> list[DialogQuan]:
-        for i in range(len(history) - 1, -1, -1):
-            if history[i].question_intent == QuestionIntents.SEARCH:
-                return history[i:]
-        return history
     
     def __make_chat_reply(self, dialog_id : int, question : str, similar_ans : list[SignedQuan]) -> DialogSubanswer:
         """
@@ -248,26 +207,6 @@ class RAG:
     @staticmethod
     def __dialog_message_origin_to_inner(origin : RAGDialogMessageOrigins) -> DialogMessageOrigins:
         return DialogMessageOrigins.USER if origin == RAGDialogMessageOrigins.USER else DialogMessageOrigins.SUPPORT
-    
-    def __get_answer(self, question : str, session : RAGDialogSession) -> RAGChatReply:
-        actual_history = self.__extract_actual_history(session.history)
-        result = self.intent_resolver.discover_question_intent(question, actual_history)
-        print(f"Обнаружен интент: {result.question_intent}.")
-
-        #Квен ещё предлагал делать "якорные" id, но я себя таким не утруждал
-        match result.question_intent:
-            case QuestionIntents.SEARCH:
-                subans = self.__answer_full_search(0, result.question)
-            case QuestionIntents.FOLLOWUP:
-                subans = self.__answer_full_search(0, result.question)
-            case QuestionIntents.REGENERATE:
-                similar_ans = self.quan_dao.search_by_ids(session.prev_ids)
-                subans = self.__make_chat_reply(0, result.question, similar_ans)
-        quan = DialogQuan(subans.question, subans.answer, QuestionIntents.SEARCH)
-        return RAGChatReply(
-            result=quan,
-            ids=subans.quan_ids,
-        )
 
     def __validate_quan_rating(self, quan : Quan):
         if quan.rating > self.config.max_rating:
@@ -573,54 +512,3 @@ class RAG:
         else:
             print("Such question was not found in the database.")
             raise ServiceObjectNotFoundException("Such question was not found in the database.")
-    
-    def __reward_quans(self, ids : list[str], bonus : float, degradation : float, is_positive : bool):
-        if not is_positive:
-            bonus = -bonus
-            degradation = -degradation
-        quans = self.quan_dao.search_by_ids(ids)
-        for dbquan in quans:
-            quan = dbquan.quan
-            quan.rating = quan.rating + bonus
-            if quan.rating > self.config.max_rating:
-                quan.rating = self.config.max_rating
-            if quan.rating < self.config.min_rating:
-                quan.rating = self.config.min_rating
-            quan.rating_updated = datetime.date.today()
-            self.quan_dao.update_answer(dbquan.id, quan)
-
-            #Защита от переполнения.
-            #Если бонус сохраняет знак, то произведение положительное.
-            #Если изменяет, то произведение отрицательное
-            next_bonus = bonus - degradation
-            if next_bonus * bonus <= 0:
-                break
-            else:
-                bonus = next_bonus
-    
-    def __regenerate_with_shift(self, prev_result : DialogQuan, prev_ids : list[str]) -> RAGChatReply:
-        db_quans = self.quan_dao.search_by_ids(prev_ids)
-        db_quans = db_quans[1:] + db_quans[:1]
-        subans = self.__make_chat_reply(0, prev_result.question, db_quans)
-        quan = DialogQuan(subans.question, subans.answer, QuestionIntents.SEARCH)
-        return RAGChatReply(
-            result=quan,
-            ids=subans.quan_ids,
-        )
-    
-    def regenerate_answer(self, options : RAGRegenerationOptions) -> RAGChatReply:
-        match options.strategy:
-            case RAGRegenerationStrategies.FINE:
-                self.__reward_quans(
-                    ids=options.prev_ids,
-                    bonus=self.config.regeneration_fine,
-                    degradation=self.config.regeneration_fine_degradation,
-                    is_positive=False
-                )
-                result = self.__get_answer(options.prev_result.question, options)
-            case RAGRegenerationStrategies.SHIFT:
-                result = self.__regenerate_with_shift(options.prev_result, options.prev_ids)
-            case _:
-                raise ServiceNotImplementedException(f"Strategy \"{options.strategy}\" is not implemented.") # pyright: ignore[reportUnreachable]
-        result.attempt = options.attempt + 1
-        return result

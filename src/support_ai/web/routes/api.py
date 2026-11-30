@@ -17,7 +17,6 @@ from support_ai.web.schemas import (
     UpdateQuansBody,
     UpdateQuanBody,
     ParseAttachmentForm,
-    ChatResponse,
     ErrorResponse
 )
 from werkzeug.datastructures import FileStorage
@@ -208,7 +207,7 @@ def update_qa(json : UpdateQuanBody):
 @api_bp.route('/regenerate', methods=['POST'])
 @api.validate(
     json=RegenerateBody,
-    resp=Response(HTTP_200=ChatResponse, HTTP_404=ErrorResponse)
+    resp=Response(HTTP_200=RegenerateResponse, HTTP_404=ErrorResponse)
 )
 def regenerate(json : RegenerateBody):
     """
