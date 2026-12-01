@@ -1,4 +1,5 @@
 {
+    "include": ["src", "tests"],
     "exclude": [
         "**/node_modules",
         "**/__pycache__",
@@ -24,5 +25,7 @@
     "reportInvalidTypeVarUse": "warning",
     "reportArgumentType": "error",
     "reportInvalidTypeForm": "error",
-    "reportMissingImports": "error"
+    "reportMissingImports": "error",
+    "reportUnusedClass": "warning",
+    "reportUnreachable": "warning"
 }
