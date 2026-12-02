@@ -16,3 +16,5 @@ spectree
 ijson
 pytest
 pytest-mock
+sqlalchemy
+pymysql

@@ -773,3 +773,26 @@ def test_regenerate_sampling(rag_mem_dial_mem_quan_without_fading):
         test_answers.add(rag.regenerate(RAGRegenerateOptions(subans.subans_id, None, RAGRegenerateStrategies.SAMPLING)).answer)
 
     assert len(test_answers) > 1, "Regeneration results should be different."
+
+def test_regenerate_wrong_id(rag_mem_dial_mem_quan_without_fading):
+    rag : RAG = rag_mem_dial_mem_quan_without_fading
+    dialog_dao : BaseDialogDAO = rag.dialog_dao
+
+    msg = "Не получается войти в eduroam"
+
+    questions = [
+        "Как войти в eduroam?"
+    ]
+    answers = [
+        "Логин для eduroam - это ваш студенческий билет с @bsuir.by, а пароль совпадает с тем, что у вас в ИИС."
+    ]
+
+    rag.add_answers(questions, answers)
+    
+    dialog = dialog_dao.create_dialog(Dialog(0, DialogStates.REVIEW, 1))
+    dialog_dao.add_messages(dialog.dialog_id, [DialogMessage(0, dialog.dialog_id, msg, DialogMessageOrigins.USER)])
+    dialog_dao.set_subanswers(dialog.dialog_id, [DialogSubanswer(0, dialog.dialog_id, msg, answers[0], [])])
+    subans = dialog_dao.get_subanswers(dialog.dialog_id)[0]
+
+    with pytest.raises(ServiceObjectNotFoundException):
+        rag.regenerate(RAGRegenerateOptions(subans.subans_id + 1, None, RAGRegenerateStrategies.SAMPLING))

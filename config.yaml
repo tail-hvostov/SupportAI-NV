@@ -145,3 +145,11 @@ rag:
 service_provider:
   #Смотреть gtx1080ti.txt
   init_order: ["generator", "encoder", "reranker"]
+
+#Поскольку это отладочный пример, то будет закоммичено
+sql:
+  user: "root"
+  password: "12345678"
+  db_name: "rag_debug"
+  host: "127.0.0.1"
+  port: 3355
