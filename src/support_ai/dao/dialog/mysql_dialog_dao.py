@@ -11,13 +11,14 @@ from sqlalchemy import (
     Engine,
     select,
     func,
-    insert
+    insert,
+    delete
 )
 from sqlalchemy.orm import (
     Session,
     aliased
 )
-from support_ai.dao.sqlalchemy import MySQLDialog, MySQLDialogMessage
+from support_ai.dao.sqlalchemy import MySQLDialog, MySQLDialogMessage, MySQLDialogSubanswer
 
 class MySQLDialogDAO(BaseDialogDAO):
     """
@@ -33,6 +34,10 @@ class MySQLDialogDAO(BaseDialogDAO):
     @staticmethod
     def __convert_message_to_outer(inner : MySQLDialogMessage) -> DialogMessage:
         return DialogMessage(inner.msg_id, inner.dialog_id, inner.content, inner.origin)
+
+    @staticmethod
+    def __convert_subanswer_to_outer(inner : MySQLDialogSubanswer) -> DialogSubanswer:
+        return DialogSubanswer(inner.subans_id, inner.dialog_id, inner.question, inner.answer, inner.quan_ids)
 
     def __init__(self, engine : Engine):
         self.engine = engine
@@ -99,16 +104,18 @@ class MySQLDialogDAO(BaseDialogDAO):
             session.commit()
 
     def pop_messages(self, dialog_id : int, count : int):
-        """
-        Удаляет несколько последних сообщений из диалога.
-        """
-        pass
+        with Session(self.engine) as session:
+            popped = select(MySQLDialogMessage.msg_id).where(MySQLDialogMessage.dialog_id == dialog_id).order_by(MySQLDialogMessage.msg_id.desc()).limit(count).subquery()
+            start_id = select(popped).order_by(popped.c.msg_id).limit(1).scalar_subquery()
+            request = delete(MySQLDialogMessage).where((MySQLDialogMessage.dialog_id == dialog_id), (MySQLDialogMessage.msg_id >= start_id))
+            session.execute(request)
+            session.commit()
 
     def get_subanswers(self, dialog_id : int) -> list[DialogSubanswer]:
-        """
-        Возвращает промежуточные ответы диалога.
-        """
-        pass
+        with Session(self.engine) as session:
+            request = select(MySQLDialogSubanswer).where(MySQLDialogSubanswer.dialog_id == dialog_id)
+            subanswers = session.scalars(request)
+            return [MySQLDialogDAO.__convert_subanswer_to_outer(i) for i in subanswers]
 
     def set_subanswers(self, dialog_id : int, subanswers : list[DialogSubanswer]):
         """

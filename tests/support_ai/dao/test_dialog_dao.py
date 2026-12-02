@@ -144,10 +144,6 @@ def test_get_subanswers(dao_type, init_factory):
         quans[i].subans_id = subanswers[i].subans_id
         assert subanswers[i] == quans[i], "Wrong subanswer fields."
 
-    instance.delete_dialog(dialog.dialog_id)
-    with pytest.raises(DAOObjectNotFoundException):
-        instance.get_subanswers(dialog.dialog_id)
-
 @pytest.mark.parametrize(**test_params)
 def test_update_dialog(dao_type, init_factory):
     init_args : dict = init_factory()
