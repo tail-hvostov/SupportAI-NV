@@ -777,7 +777,6 @@ def test_regenerate_sampling(rag_mem_dial_mem_quan_without_fading):
 def test_regenerate_wrong_id(rag_mem_dial_mem_quan_without_fading):
     rag : RAG = rag_mem_dial_mem_quan_without_fading
     dialog_dao : BaseDialogDAO = rag.dialog_dao
-    quan_dao : BaseQuanDAO = rag.quan_dao
 
     msg = "Не получается войти в eduroam"
 

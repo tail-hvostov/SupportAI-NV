@@ -96,12 +96,16 @@ class MySQLDialogDAO(BaseDialogDAO):
 
     def add_messages(self, dialog_id : int, messages : list[DialogMessage]):
         with Session(self.engine) as session:
-            params = [dataclasses.asdict(i) for i in messages]
-            for item in params:
-                item.pop("msg_id")
-            ins = insert(MySQLDialogMessage).values(params)
-            session.execute(ins)
-            session.commit()
+            dialog = session.scalar(select(MySQLDialog).where(MySQLDialog.dialog_id == dialog_id))
+            if dialog:
+                params = [dataclasses.asdict(i) for i in messages]
+                for item in params:
+                    item.pop("msg_id")
+                ins = insert(MySQLDialogMessage).values(params)
+                session.execute(ins)
+                session.commit()
+            else:
+                raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")
 
     def pop_messages(self, dialog_id : int, count : int):
         with Session(self.engine) as session:
@@ -118,10 +122,20 @@ class MySQLDialogDAO(BaseDialogDAO):
             return [MySQLDialogDAO.__convert_subanswer_to_outer(i) for i in subanswers]
 
     def set_subanswers(self, dialog_id : int, subanswers : list[DialogSubanswer]):
-        """
-        Устанавливает список промежуточных ответов для диалога.
-        """
-        pass
+        with Session(self.engine) as session:
+            dialog = session.scalar(select(MySQLDialog).where(MySQLDialog.dialog_id == dialog_id))
+            if dialog:
+                request = delete(MySQLDialogSubanswer).where(MySQLDialogSubanswer.dialog_id == dialog_id)
+                session.execute(request)
+
+                params = [dataclasses.asdict(i) for i in subanswers]
+                for item in params:
+                    item.pop("subans_id")
+                ins = insert(MySQLDialogSubanswer).values(params)
+                session.execute(ins)
+                session.commit()
+            else:
+                raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")
 
     def get_subanswer(self, subans_id : int) -> DialogSubanswer:
         """
