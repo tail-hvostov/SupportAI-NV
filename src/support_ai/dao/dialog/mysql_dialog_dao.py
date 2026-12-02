@@ -123,28 +123,30 @@ class MySQLDialogDAO(BaseDialogDAO):
 
     def set_subanswers(self, dialog_id : int, subanswers : list[DialogSubanswer]):
         with Session(self.engine) as session:
-            dialog = session.scalar(select(MySQLDialog).where(MySQLDialog.dialog_id == dialog_id))
-            if dialog:
-                request = delete(MySQLDialogSubanswer).where(MySQLDialogSubanswer.dialog_id == dialog_id)
-                session.execute(request)
-
-                params = [dataclasses.asdict(i) for i in subanswers]
-                for item in params:
-                    item.pop("subans_id")
-                ins = insert(MySQLDialogSubanswer).values(params)
-                session.execute(ins)
-                session.commit()
-            else:
+            params = [dataclasses.asdict(i) for i in subanswers]
+            for item in params:
+                item.pop("subans_id")
+            dialog = session.get(MySQLDialog, dialog_id)
+            if not dialog:
                 raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")
+            dialog.subanswers = [MySQLDialogSubanswer(**fields) for fields in params]
+            session.commit()
 
     def get_subanswer(self, subans_id : int) -> DialogSubanswer:
-        """
-        Находит промежуточный ответ по его id.
-        """
-        pass
+        with Session(self.engine) as session:
+            subanswer = session.scalar(select(MySQLDialogSubanswer).where(MySQLDialogSubanswer.subans_id == subans_id))
+            if subanswer:
+                return MySQLDialogDAO.__convert_subanswer_to_outer(subanswer)
+            else:
+                raise DAOObjectNotFoundException(f"There is not a subanswer with id={subans_id}")
 
     def update_subanswer(self, subans : DialogSubanswer):
-        """
-        Обновляет указанный промежуточный ответ.
-        """
-        pass
+        with Session(self.engine) as session:
+            subanswer = session.scalar(select(MySQLDialogSubanswer).where(MySQLDialogSubanswer.subans_id == subans.subans_id))
+            if subanswer:
+                subanswer.quan_ids = subans.quan_ids
+                subanswer.answer = subans.answer
+                subanswer.question = subans.question
+                session.commit()
+            else:
+                raise DAOObjectNotFoundException(f"There is not a subanswer with id={subans.subans_id}")

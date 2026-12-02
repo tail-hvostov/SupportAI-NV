@@ -11,8 +11,10 @@ from sqlalchemy import (
     JSON,
     Engine,
     Integer,
-    TypeDecorator
+    TypeDecorator,
+    event
 )
+import sqlite3
 from enum import IntEnum
 from pydantic import BaseModel
 from support_ai.dao.dialog.structs import (
@@ -49,17 +51,17 @@ class MySQLDialog(SQLAlchemyBase):
     msg_stack : Mapped[int] = mapped_column()
 
     messages: Mapped[list["MySQLDialogMessage"]] = relationship(
-        back_populates="dialog", cascade="all, delete-orphan"
+        back_populates="dialog", cascade="all, delete-orphan", passive_deletes=True
     )
     subanswers: Mapped[list["MySQLDialogSubanswer"]] = relationship(
-        back_populates="dialog", cascade="all, delete-orphan"
+        back_populates="dialog", cascade="all, delete-orphan", passive_deletes=True
     )
 
 class MySQLDialogMessage(SQLAlchemyBase):
     __tablename__ = "dialog_messages"
 
     msg_id : Mapped[int] = mapped_column(primary_key=True)
-    dialog_id : Mapped[int] = mapped_column(ForeignKey("dialogs.dialog_id"))
+    dialog_id : Mapped[int] = mapped_column(ForeignKey("dialogs.dialog_id", ondelete="CASCADE"))
     content : Mapped[str] = mapped_column(Text)
     origin : Mapped[DialogMessageOrigins] = mapped_column(IntEnumType(DialogMessageOrigins))
 
@@ -69,7 +71,7 @@ class MySQLDialogSubanswer(SQLAlchemyBase):
     __tablename__ = "dialog_subanswers"
 
     subans_id : Mapped[int] = mapped_column(primary_key=True)
-    dialog_id : Mapped[int] = mapped_column(ForeignKey("dialogs.dialog_id"))
+    dialog_id : Mapped[int] = mapped_column(ForeignKey("dialogs.dialog_id", ondelete="CASCADE"))
     question : Mapped[str] = mapped_column(Text)
     answer : Mapped[str] = mapped_column(Text)
     quan_ids : Mapped[list[str]] = mapped_column(JSON)
@@ -85,11 +87,20 @@ class SQLAlchemyConfig(BaseModel):
     in_memory : bool = False
     verbose : bool = False
 
+@event.listens_for(Engine, "connect")
+def _sqlite_fk_on(dbapi_conn, rec):
+    if isinstance(dbapi_conn, sqlite3.Connection):  # только для sqlite
+        cur = dbapi_conn.cursor()
+        cur.execute("PRAGMA foreign_keys=ON")
+        cur.close()
+
 def create_sqlalchemy_engine(config : SQLAlchemyConfig) -> Engine:
     if config.in_memory:
         url = "sqlite:///:memory:"
     else:
         url = f"mysql+pymysql://{config.user}:{config.password}@{config.host}:{config.port}/{config.db_name}?charset=utf8mb4"
     engine = create_engine(url, echo=config.verbose)
+    if config.in_memory:
+        event.listen(engine, "connect", _sqlite_fk_on)
     SQLAlchemyBase.metadata.create_all(engine)
     return engine
