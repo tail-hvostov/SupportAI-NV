@@ -1,5 +1,5 @@
 from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
-from support_ai.dao.dialog.mem_dialog_dao import MemDialogDAO
+from support_ai.dao.dialog.mysql_dialog_dao import MySQLDialogDAO
 from support_ai.dao.quan.base_quan_dao import BaseQuanDAO
 from support_ai.dao.quan.qdrant_quan_dao import QdrantQuanDAO, QdrantQuanDAOConfig
 from support_ai.dao.sqlalchemy import SQLAlchemyConfig, create_sqlalchemy_engine
@@ -58,8 +58,8 @@ def init_models() -> tuple[BaseGenerator, BaseEncoder, BaseReranker | None]:
 
 def init_dao(encoder : BaseEncoder) -> tuple[BaseQuanDAO, BaseDialogDAO]:
     quan_dao_config = QdrantQuanDAOConfig.model_validate(settings.get("qdrant") or {})
-    create_sqlalchemy_engine(SQLAlchemyConfig.model_validate(settings.get("sql") or {}))
-    return QdrantQuanDAO(encoder.get_embedding_size(), quan_dao_config), MemDialogDAO() # TODO
+    engine = create_sqlalchemy_engine(SQLAlchemyConfig.model_validate(settings.get("sql") or {}))
+    return QdrantQuanDAO(encoder.get_embedding_size(), quan_dao_config), MySQLDialogDAO(engine)
 
 def extract_rag_config() -> RAGConfig:
     return RAGConfig.model_validate(settings.get("rag") or {})
