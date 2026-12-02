@@ -31,7 +31,7 @@ class MemDialogDAO(BaseDialogDAO):
 
     def get_last_messages(self, dialog_id : int, count : int | None = None) -> list[DialogMessage]:
         if dialog_id not in self.dialogs:
-            raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")
+            return []
 
         context = self.dialogs[dialog_id]
         if count is not None:

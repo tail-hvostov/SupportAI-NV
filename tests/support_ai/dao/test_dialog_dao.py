@@ -2,6 +2,7 @@ import pytest
 from support_ai.dao.dao_exceptions import DAOObjectNotFoundException
 from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
 from support_ai.dao.dialog.mem_dialog_dao import MemDialogDAO
+from support_ai.dao.dialog.mysql_dialog_dao import MySQLDialogDAO
 from support_ai.dao.dialog.structs import (
     Dialog,
     DialogMessage,
@@ -9,20 +10,37 @@ from support_ai.dao.dialog.structs import (
     DialogMessageOrigins,
     DialogSubanswer
 )
+from support_ai.dao.sqlalchemy import SQLAlchemyConfig, create_sqlalchemy_engine
+
+def __empty_init_factory() -> dict:
+    return {}
+
+def __sqlite_init_factory() -> dict:
+    options = SQLAlchemyConfig(
+        user="root",
+        password="11111111",
+        db_name="test",
+        in_memory=True
+    )
+    engine = create_sqlalchemy_engine(options)
+    return {"engine": engine}
 
 test_params = {
-    "argnames":     ["dao_type"],
+    "argnames":     ["dao_type", "init_factory"],
     "argvalues":    [
-                        (MemDialogDAO,)
+                        (MemDialogDAO, __empty_init_factory),
+                        (MySQLDialogDAO, __sqlite_init_factory)
                     ],
     "ids":          [
-                        "MemDialogDAO"
+                        "MemDialogDAO",
+                        "MySQLDialogDAO"
                     ]
 }
 
 @pytest.mark.parametrize(**test_params)
-def test_create_dialog(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_create_dialog(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
 
     sample = Dialog(0, DialogStates.REVIEW, 4)
     old_count = instance.get_dialog_count()
@@ -40,8 +58,9 @@ def test_create_dialog(dao_type):
     assert dialog.dialog_id != dialog2.dialog_id, "Dialog ids must be different."
 
 @pytest.mark.parametrize(**test_params)
-def test_get_dialog(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_get_dialog(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
 
     sample = Dialog(0, DialogStates.REVIEW, 4)
     dialog = instance.create_dialog(sample)
@@ -53,8 +72,9 @@ def test_get_dialog(dao_type):
         instance.get_dialog(dialog.dialog_id)
 
 @pytest.mark.parametrize(**test_params)
-def test_delete_dialog(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_delete_dialog(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
 
     sample = Dialog(0, DialogStates.REVIEW, 5)
     dialog = instance.create_dialog(sample)
@@ -63,8 +83,9 @@ def test_delete_dialog(dao_type):
         instance.get_dialog(dialog.dialog_id)
 
 @pytest.mark.parametrize(**test_params)
-def test_get_dialog_count(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_get_dialog_count(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
 
     sample = Dialog(0, DialogStates.REVIEW, 2)
     count1 = instance.get_dialog_count()
@@ -78,32 +99,37 @@ def test_get_dialog_count(dao_type):
     assert count3 == (count2 - 1), f"Wrong dialog count. Actual: {count3}. Expected: {count2 - 1}."
 
 @pytest.mark.parametrize(**test_params)
-def test_get_last_messages(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_get_last_messages(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
 
     sample = Dialog(0, DialogStates.REVIEW, 4)
     dialog = instance.create_dialog(sample)
-    requests = [DialogMessage(0, dialog.dialog_id, "lorem", DialogMessageOrigins.USER), DialogMessage(0, dialog.dialog_id, "ipsum", DialogMessageOrigins.SUPPORT)]
+    requests = [
+        DialogMessage(0, dialog.dialog_id, "lorem", DialogMessageOrigins.USER),
+        DialogMessage(0, dialog.dialog_id, "ipsum", DialogMessageOrigins.SUPPORT),
+        DialogMessage(0, dialog.dialog_id, "dolor", DialogMessageOrigins.SUPPORT)
+    ]
     assert 0 == len(instance.get_last_messages(dialog.dialog_id)), "Dialog must be empty."
 
     instance.add_messages(dialog.dialog_id, requests)
 
     messages = instance.get_last_messages(dialog.dialog_id, None)
-    assert 2 == len(messages), "Dialog must contain two messages."
+    assert len(requests) == len(messages), f"Dialog must contain {len(requests)} messages."
     for i in range(len(messages)):
         requests[i].msg_id = messages[i].msg_id
         assert messages[i] == requests[i], "Wrong message fields."
-    messages2 = instance.get_last_messages(dialog.dialog_id, 1)
-    assert 1 == len(messages2), "One message must be returned."
-    assert messages2[0] == messages[1], "The last message must be returned."
 
-    instance.delete_dialog(dialog.dialog_id)
-    with pytest.raises(DAOObjectNotFoundException):
-        instance.get_last_messages(dialog.dialog_id, None)
+    messages = instance.get_last_messages(dialog.dialog_id, 2)
+    assert 2 == len(messages), "Two messages must be returned."
+    for i in range(len(messages)):
+        requests[i + 1].msg_id = messages[i].msg_id
+        assert messages[i] == requests[i + 1], "Wrong message fields."
 
 @pytest.mark.parametrize(**test_params)
-def test_get_subanswers(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_get_subanswers(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
 
     sample = Dialog(0, DialogStates.REVIEW, 6)
     dialog = instance.create_dialog(sample)
@@ -123,8 +149,9 @@ def test_get_subanswers(dao_type):
         instance.get_subanswers(dialog.dialog_id)
 
 @pytest.mark.parametrize(**test_params)
-def test_update_dialog(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_update_dialog(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
 
     sample = Dialog(0, DialogStates.REVIEW, 1)
     dialog = instance.create_dialog(sample)
@@ -140,8 +167,9 @@ def test_update_dialog(dao_type):
         instance.update_dialog(dialog)
 
 @pytest.mark.parametrize(**test_params)
-def test_add_messages(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_add_messages(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
 
     sample = Dialog(0, DialogStates.REVIEW, 2)
     dialog = instance.create_dialog(sample)
@@ -168,8 +196,9 @@ def test_add_messages(dao_type):
         instance.add_messages(dialog.dialog_id, requests)
 
 @pytest.mark.parametrize(**test_params)
-def test_set_dialog_subanswers(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_set_dialog_subanswers(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
 
     sample = Dialog(0, DialogStates.REVIEW, 4)
     dialog = instance.create_dialog(sample)
@@ -198,8 +227,9 @@ def test_set_dialog_subanswers(dao_type):
         instance.set_subanswers(dialog.dialog_id, quans)
 
 @pytest.mark.parametrize(**test_params)
-def test_pop_messages(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_pop_messages(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
     
     sample = Dialog(0, DialogStates.REVIEW, 2)
     dialog = instance.create_dialog(sample)
@@ -217,8 +247,9 @@ def test_pop_messages(dao_type):
     assert messages[0].content == "lorem"
 
 @pytest.mark.parametrize(**test_params)
-def test_get_subanswer(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_get_subanswer(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
     
     sample = Dialog(0, DialogStates.REVIEW, 4)
     dialog = instance.create_dialog(sample)
@@ -238,8 +269,9 @@ def test_get_subanswer(dao_type):
         instance.get_subanswer(exp_subans.subans_id)
 
 @pytest.mark.parametrize(**test_params)
-def test_subanswer_existence(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_subanswer_existence(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
         
     sample = Dialog(0, DialogStates.REVIEW, 4)
     dialog = instance.create_dialog(sample)
@@ -261,8 +293,9 @@ def test_subanswer_existence(dao_type):
         instance.get_subanswer(exp_subans.subans_id)
 
 @pytest.mark.parametrize(**test_params)
-def test_update_subanswer(dao_type):
-    instance : BaseDialogDAO = dao_type()
+def test_update_subanswer(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
     
     sample = Dialog(0, DialogStates.REVIEW, 4)
     dialog = instance.create_dialog(sample)

@@ -15,6 +15,10 @@ from sqlalchemy import (
 )
 from enum import IntEnum
 from pydantic import BaseModel
+from support_ai.dao.dialog.structs import (
+    DialogMessageOrigins,
+    DialogStates
+)
 
 class SQLAlchemyBase(DeclarativeBase):
     pass
@@ -37,19 +41,11 @@ class IntEnumType(TypeDecorator):
             return None
         return self._enum_class(value)
 
-class MySQLDialogMessageOrigins(IntEnum):
-    SUPPORT = 0
-    USER = 1
-
-class MySQLDialogStates(IntEnum):
-    AWAIT_REQUESTS = 0
-    REVIEW = 1
-
 class MySQLDialog(SQLAlchemyBase):
     __tablename__ = "dialogs"
 
     dialog_id : Mapped[int] = mapped_column(primary_key=True)
-    state : Mapped[MySQLDialogStates] = mapped_column(IntEnumType(MySQLDialogStates))
+    state : Mapped[DialogStates] = mapped_column(IntEnumType(DialogStates))
     msg_stack : Mapped[int] = mapped_column()
 
     messages: Mapped[list["MySQLDialogMessage"]] = relationship(
@@ -65,7 +61,7 @@ class MySQLDialogMessage(SQLAlchemyBase):
     msg_id : Mapped[int] = mapped_column(primary_key=True)
     dialog_id : Mapped[int] = mapped_column(ForeignKey("dialogs.dialog_id"))
     content : Mapped[str] = mapped_column(Text)
-    origin : Mapped[MySQLDialogMessageOrigins] = mapped_column(IntEnumType(MySQLDialogMessageOrigins))
+    origin : Mapped[DialogMessageOrigins] = mapped_column(IntEnumType(DialogMessageOrigins))
 
     dialog: Mapped["MySQLDialog"] = relationship(back_populates="messages")
 
@@ -84,11 +80,16 @@ class SQLAlchemyConfig(BaseModel):
     user : str
     password : str
     db_name : str
-    host : str
-    port : int
+    host : str = "localhost"
+    port : int = 3306
+    in_memory : bool = False
+    verbose : bool = False
 
 def create_sqlalchemy_engine(config : SQLAlchemyConfig) -> Engine:
-    url = f"mysql+pymysql://{config.user}:{config.password}@{config.host}:{config.port}/{config.db_name}?charset=utf8mb4"
-    engine = create_engine(url, echo=True)
+    if config.in_memory:
+        url = "sqlite:///:memory:"
+    else:
+        url = f"mysql+pymysql://{config.user}:{config.password}@{config.host}:{config.port}/{config.db_name}?charset=utf8mb4"
+    engine = create_engine(url, echo=config.verbose)
     SQLAlchemyBase.metadata.create_all(engine)
     return engine

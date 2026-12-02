@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import IntEnum
 from pydantic.dataclasses import dataclass
 
-class DialogMessageOrigins(int, Enum):
+class DialogMessageOrigins(IntEnum):
     SUPPORT = 0
     USER = 1
 
@@ -12,7 +12,7 @@ class DialogMessage:
     content : str
     origin : DialogMessageOrigins
 
-class DialogStates(int, Enum):
+class DialogStates(IntEnum):
     AWAIT_REQUESTS = 0
     REVIEW = 1
 

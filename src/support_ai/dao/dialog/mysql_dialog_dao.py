@@ -1,0 +1,129 @@
+import dataclasses
+
+from support_ai.dao.dao_exceptions import DAOObjectNotFoundException
+from support_ai.dao.dialog.base_dialog_dao import BaseDialogDAO
+from support_ai.dao.dialog.structs import (
+    Dialog,
+    DialogMessage,
+    DialogSubanswer
+)
+from sqlalchemy import (
+    Engine,
+    select,
+    func,
+    insert
+)
+from sqlalchemy.orm import (
+    Session,
+    aliased
+)
+from support_ai.dao.sqlalchemy import MySQLDialog, MySQLDialogMessage
+
+class MySQLDialogDAO(BaseDialogDAO):
+    """
+    DAO для диалогов, использующая MySQL.
+    """
+
+    engine : Engine
+
+    @staticmethod
+    def __convert_dialog_to_outer(inner : MySQLDialog) -> Dialog:
+        return Dialog(inner.dialog_id, inner.state, inner.msg_stack)
+
+    @staticmethod
+    def __convert_message_to_outer(inner : MySQLDialogMessage) -> DialogMessage:
+        return DialogMessage(inner.msg_id, inner.dialog_id, inner.content, inner.origin)
+
+    def __init__(self, engine : Engine):
+        self.engine = engine
+
+    def create_dialog(self, dialog : Dialog) -> Dialog:
+        with Session(self.engine) as session:
+            params = dataclasses.asdict(dialog)
+            params.pop("dialog_id")
+            ins = insert(MySQLDialog).values(**params).returning(MySQLDialog)
+            result = MySQLDialogDAO.__convert_dialog_to_outer(session.execute(ins).scalar_one())
+            session.commit()
+            return result
+
+    def get_dialog_count(self) -> int:
+        with Session(self.engine) as session:
+            cnt = select(func.count()).select_from(MySQLDialog)
+            return session.execute(cnt).scalar_one()
+
+    def get_dialog(self, dialog_id : int) -> Dialog:
+        with Session(self.engine) as session:
+            dialog = session.scalar(select(MySQLDialog).where(MySQLDialog.dialog_id == dialog_id))
+            if dialog:
+                return MySQLDialogDAO.__convert_dialog_to_outer(dialog)
+            else:
+                raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")
+
+    def delete_dialog(self, dialog_id : int):
+        with Session(self.engine) as session:
+            dialog = session.scalar(select(MySQLDialog).where(MySQLDialog.dialog_id == dialog_id))
+            if dialog:
+                session.delete(dialog)
+                session.commit()
+            else:
+                raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog_id}")
+
+    def update_dialog(self, dialog : Dialog):
+        with Session(self.engine) as session:
+            fetched_dialog = session.scalar(select(MySQLDialog).where(MySQLDialog.dialog_id == dialog.dialog_id))
+            if fetched_dialog:
+                fetched_dialog.state = dialog.state
+                fetched_dialog.msg_stack = dialog.msg_stack
+                session.commit()
+            else:
+                raise DAOObjectNotFoundException(f"There is not a dialog with id={dialog.dialog_id}")
+
+    def get_last_messages(self, dialog_id : int, count : int | None = None) -> list[DialogMessage]:
+        with Session(self.engine) as session:
+            request = select(MySQLDialogMessage).where(MySQLDialogMessage.dialog_id == dialog_id)
+            if count:
+                request = request.order_by(MySQLDialogMessage.msg_id.desc()).limit(count).subquery()
+                request = select(aliased(MySQLDialogMessage, request)).order_by(request.c.msg_id)
+            else:
+                request = request.order_by(MySQLDialogMessage.msg_id)
+            messages = session.scalars(request)
+            return [MySQLDialogDAO.__convert_message_to_outer(i) for i in messages]
+
+    def add_messages(self, dialog_id : int, messages : list[DialogMessage]):
+        with Session(self.engine) as session:
+            params = [dataclasses.asdict(i) for i in messages]
+            for item in params:
+                item.pop("msg_id")
+            ins = insert(MySQLDialogMessage).values(params)
+            session.execute(ins)
+            session.commit()
+
+    def pop_messages(self, dialog_id : int, count : int):
+        """
+        Удаляет несколько последних сообщений из диалога.
+        """
+        pass
+
+    def get_subanswers(self, dialog_id : int) -> list[DialogSubanswer]:
+        """
+        Возвращает промежуточные ответы диалога.
+        """
+        pass
+
+    def set_subanswers(self, dialog_id : int, subanswers : list[DialogSubanswer]):
+        """
+        Устанавливает список промежуточных ответов для диалога.
+        """
+        pass
+
+    def get_subanswer(self, subans_id : int) -> DialogSubanswer:
+        """
+        Находит промежуточный ответ по его id.
+        """
+        pass
+
+    def update_subanswer(self, subans : DialogSubanswer):
+        """
+        Обновляет указанный промежуточный ответ.
+        """
+        pass
