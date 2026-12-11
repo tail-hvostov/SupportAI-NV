@@ -2,6 +2,8 @@ from enum import Enum
 from pydantic import Field, model_validator
 from pydantic.dataclasses import dataclass
 
+from support_ai.gitlab.issue_trial.issue_trial import IssueTrialOptions
+
 @dataclass
 class RAGAskOptions:
     dialog_id : int | None = Field(default=None, description="Идентификатор диалога в системе. Если не указан, то создаётся новый диалог.")
@@ -120,3 +122,7 @@ class RAGRegenerateOptions:
     subans_id : int = Field(description="id промежуточного ответа.")
     correct_question : str | None = Field(default=None, description="Корректная формулировка промежуточного запроса.")
     strategy : RAGRegenerateStrategies = Field(default=RAGRegenerateStrategies.SAMPLING, description="Способ перегенерации.")
+
+class RAGGitlabLoadingOptions(IssueTrialOptions):
+    compression_needed : bool = True
+    compression_threshold : float | None = Field(default=None, gt=0.0, lt=1.0)

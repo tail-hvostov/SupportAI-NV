@@ -2,6 +2,7 @@ from pydantic import BaseModel
 from support_ai.rag.dtos import (
     RAGAskOptions,
     RAGAskResponse,
+    RAGGitlabLoadingOptions,
     RAGPushMessagesOptions,
     RAGQueryDialogOptions,
     RAGQueryDialogResponse,
@@ -10,7 +11,6 @@ from support_ai.rag.dtos import (
     RAGReviewResponse,
     RAGSubanswer
 )
-from support_ai.rag.rag import RAGGitlabLoadingOptions
 
 class AskBody(BaseModel, RAGAskOptions):
     pass
@@ -31,7 +31,7 @@ class AddBody(BaseModel):
     questions : list[str]
     answers : list[str]
 
-class GitlabBody(RAGGitlabLoadingOptions):
+class GitlabBody(BaseModel, RAGGitlabLoadingOptions):
     url : str
     token : str
 
@@ -50,7 +50,7 @@ class UpdateQuanBody(BaseModel):
 class RegenerateBody(BaseModel, RAGRegenerateOptions):
     pass
 
-class ParseAttachmentForm(RAGGitlabLoadingOptions):
+class ParseAttachmentForm(BaseModel, RAGGitlabLoadingOptions):
     pass
 
 class AskResponse(BaseModel, RAGAskResponse):

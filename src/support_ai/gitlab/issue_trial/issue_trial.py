@@ -12,9 +12,10 @@ from .constants import *
 from .quan_linkers.base_quan_linker import BaseQuanLinker
 from .quan_linkers.full_quan_linker import FullQuanLinker
 from .quan_linkers.only_first_quan_linker import OnlyFirstQuanLinker
-from pydantic import BaseModel
+from pydantic.dataclasses import dataclass
 
-class IssueTrialOptions(BaseModel):
+@dataclass
+class IssueTrialOptions:
     only_first_quans : bool = True
     confidential_included : bool = True
 

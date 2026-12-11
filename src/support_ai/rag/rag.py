@@ -1,6 +1,6 @@
 import asyncio
 import random
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 import datetime
 import math
 from support_ai.dao.dao_exceptions import DAOObjectNotFoundException
@@ -16,7 +16,6 @@ from support_ai.dao.quan.base_quan_dao import BaseQuanDAO
 from support_ai.dao.quan.structs import Quan, SignedQuan
 from support_ai.gitlab.base_loader import BaseGitlabLoader, GitlabLoaderException
 from support_ai.gitlab.file_loader import FileGitlabLoader
-from support_ai.gitlab.issue_trial.issue_trial import IssueTrialOptions
 from support_ai.gitlab.remote_loader import RemoteGitlabLoader
 from support_ai.llm.encoders.base_encoder import BaseEncoder
 from support_ai.llm.generators.base_generator import BaseGenerator
@@ -28,6 +27,7 @@ from support_ai.rag.dtos import (
     RAGAskResponse,
     RAGDialogMessage,
     RAGDialogMessageOrigins,
+    RAGGitlabLoadingOptions,
     RAGPushMessagesOptions,
     RAGQueryDialogOptions,
     RAGQueryDialogResponse,
@@ -44,10 +44,6 @@ from support_ai.rag.dtos import (
 from support_ai.rag.quan_compression import compress_quans
 from support_ai.rag.request_splitter import RequestSplitter, RequestSplitterConfig
 from support_ai.web.service_exceptions import ServiceConflictException, ServiceFailedDependencyException, ServiceObjectNotFoundException
-
-class RAGGitlabLoadingOptions(IssueTrialOptions):
-    compression_needed : bool = True
-    compression_threshold : float | None = Field(default=None, gt=0.0, lt=1.0)
 
 class RAGConfig(BaseModel):
     encoder_top_limit : int
