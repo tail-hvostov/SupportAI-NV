@@ -4,7 +4,7 @@ from support_ai.rag.dtos import RAGAskOptions, RAGPushMessagesOptions, RAGQueryD
 from support_ai.web.routes.schemas import (
     AskBody,
     AskResponse,
-    AddBody,
+    AddQuansBody,
     GetDialogQuery,
     GetDialogsResponse,
     GitlabBody,
@@ -38,35 +38,6 @@ api = SpecTree("flask", title="SupportAI API", version="2.0")
 
 def __dump_dataclass(obj : object) -> dict:
     return TypeAdapter(type(obj)).dump_python(obj)
-
-@api_bp.route('/add', methods=['POST'])
-@api.validate(
-    json=AddBody,
-    resp=Response(HTTP_201=None)
-)
-def add(json : AddBody):
-    """
-    Вызов добавления вопрос-ответов в Qdrant.
-    Возвращает json при успешном добавлении или ошибку при неудаче
-    """
-    with lock:
-        rag.add_answers(json.questions, json.answers)
-    return "", 201
-
-@api_bp.route('/parse_gitlab', methods=['POST'])
-@api.validate(
-    json=GitlabBody,
-    resp=Response(HTTP_201=None, HTTP_424=ErrorResponse)
-)
-def parse_gitlab(json : GitlabBody):
-    """
-    Вызов парсинга базы данных с gitlab.
-    Возвращает json при успешном добавлении или ошибку при неудаче.
-    Неплохая эффективность достигалась без включения конфиденциальных сообщений.
-    """
-    with lock:
-        rag.parse_remote_gitlab(json.url, json.token, json)
-    return "", 201
 
 @api_bp.route('/wipe', methods=['DELETE'])
 @api.validate(
@@ -115,35 +86,6 @@ def update_qa(json : UpdateQuanBody):
     with lock:
         rag.update_quan(json.question, json.answer)
     return "", 204
-
-@api_bp.route('/parse_attachment', methods=['PUT'])
-@api.validate(
-    form=ParseAttachmentForm,
-    resp=Response(HTTP_201=None, HTTP_424=ErrorResponse)
-)
-def parse_attachment(form : ParseAttachmentForm):
-    """
-    Заполнение БД с помощью файла с выгрузкой Gitlab.
-    Неплохая эффективность достигалась без включения конфиденциальных сообщений.
-    """
-    if 'file' not in request.files:
-        return jsonify({"error": "No file part in the request"}), 400
-    file: FileStorage = request.files['file']
-    
-    if not file.filename:
-        return jsonify({"error": "No file selected"}), 400
-
-    filename = secure_filename(file.filename)
-    filename = os.path.join(UPLOADS_FOLDER, filename)
-
-    try:
-        file.save(filename)
-        with lock:
-            rag.parse_gitlab_from_file(filename, form)
-    finally:
-        Path(filename).unlink(missing_ok=True)
-    
-    return "", 201
 
 @api_bp.route('/v2/dialogs', methods=['GET'])
 @api.validate(
@@ -270,6 +212,66 @@ def regenerate(subans_id : int, json : RegenerateBody):
         res = rag.regenerate(options)
     response = RegenerateResponse(**__dump_dataclass(res))
     return jsonify(response.model_dump()), 200
+
+@api_bp.route('/v2/quans', methods=['PUT'])
+@api.validate(
+    json=AddQuansBody,
+    resp=Response(HTTP_204=None),
+    tags=["quan-importing"]
+)
+def add_quans(json : AddQuansBody):
+    """
+    Вызов добавления вопрос-ответов в Qdrant.
+    """
+    with lock:
+        rag.add_answers(json.questions, json.answers)
+    return "", 204
+
+@api_bp.route('/v2/quans/import_from_gitlab', methods=['PUT'])
+@api.validate(
+    json=GitlabBody,
+    resp=Response(HTTP_204=None, HTTP_424=ErrorResponse),
+    tags=["quan-importing"]
+)
+def parse_gitlab(json : GitlabBody):
+    """
+    Вызов парсинга базы данных с gitlab.
+    Возвращает json при успешном добавлении или ошибку при неудаче.
+    Неплохая эффективность достигалась без включения конфиденциальных сообщений.
+    """
+    with lock:
+        rag.parse_remote_gitlab(json.url, json.token, json)
+    return "", 204
+
+@api_bp.route('v2/quans/import_from_file', methods=['PUT'])
+@api.validate(
+    form=ParseAttachmentForm,
+    resp=Response(HTTP_204=None, HTTP_424=ErrorResponse),
+    tags=["quan-importing"]
+)
+def parse_attachment(form : ParseAttachmentForm):
+    """
+    Заполнение БД с помощью файла с выгрузкой Gitlab.
+    Неплохая эффективность достигалась без включения конфиденциальных сообщений.
+    """
+    if 'file' not in request.files:
+        return jsonify({"error": "No file part in the request"}), 400
+    file: FileStorage = request.files['file']
+    
+    if not file.filename:
+        return jsonify({"error": "No file selected"}), 400
+
+    filename = secure_filename(file.filename)
+    filename = os.path.join(UPLOADS_FOLDER, filename)
+
+    try:
+        file.save(filename)
+        with lock:
+            rag.parse_gitlab_from_file(filename, form)
+    finally:
+        Path(filename).unlink(missing_ok=True)
+    
+    return "", 204
 
 @api_bp.route('/v2/system_prompt', methods=['PATCH'])
 @api.validate(
