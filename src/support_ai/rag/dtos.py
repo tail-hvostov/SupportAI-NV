@@ -100,9 +100,12 @@ class RAGDialogMessage:
     origin : RAGDialogMessageOrigins = Field(description="Автор сообщения.")
 
 @dataclass
-class RAGQueryDialogResponse:
+class RAGDialogHeader:
     dialog_id : int = Field(description="id диалога.")
     dialog_state : RAGDialogStates = Field(description="Текущее состояние диалога.")
+
+@dataclass
+class RAGQueryDialogResponse(RAGDialogHeader):
     subanswers : list[RAGSubanswer] | None = Field(description="Список промежуточных ответов. Отсутствует, если промежуточные ответы не запрашивались или не должны существовать.")
     messages : list[RAGDialogMessage] | None = Field(description="Список сообщений в порядке их получения. Отсутствует, если сообщения не запрашивались.")
 

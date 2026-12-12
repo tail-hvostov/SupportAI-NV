@@ -1,7 +1,8 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, RootModel
 from support_ai.rag.dtos import (
     RAGAskOptions,
     RAGAskResponse,
+    RAGDialogHeader,
     RAGGitlabLoadingOptions,
     RAGPushMessagesOptions,
     RAGQueryDialogOptions,
@@ -63,6 +64,9 @@ class QueryDialogResponse(BaseModel, RAGQueryDialogResponse):
     pass
 
 class RegenerateResponse(BaseModel, RAGSubanswer):
+    pass
+
+class GetDialogsResponse(RootModel[list[RAGDialogHeader]]):
     pass
 
 class ErrorResponse(BaseModel):

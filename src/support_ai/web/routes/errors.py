@@ -1,5 +1,5 @@
 from flask import Blueprint, jsonify
-from support_ai.web.schemas import ErrorResponse
+from support_ai.web.routes.schemas import ErrorResponse
 from support_ai.web.service_exceptions import ServiceException
 
 errors_bp = Blueprint('errors', __name__)

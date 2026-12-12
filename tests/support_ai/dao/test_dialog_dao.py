@@ -83,6 +83,42 @@ def test_delete_dialog(dao_type, init_factory):
         instance.get_dialog(dialog.dialog_id)
 
 @pytest.mark.parametrize(**test_params)
+def test_get_dialogs(dao_type, init_factory):
+    init_args : dict = init_factory()
+    instance : BaseDialogDAO = dao_type(**init_args)
+
+    true_dialogs : list[Dialog] = []
+
+    sample = Dialog(0, DialogStates.AWAIT_REQUESTS, 5)
+    dialog = instance.create_dialog(sample)
+    true_dialogs.append(dialog)
+    sample = Dialog(0, DialogStates.REVIEW, 5)
+    dialog = instance.create_dialog(sample)
+    true_dialogs.append(dialog)
+    if true_dialogs[1].dialog_id < true_dialogs[0].dialog_id:
+        temp = true_dialogs[0]
+        true_dialogs[0] = true_dialogs[1]
+        true_dialogs[1] = temp
+
+    actual_dialogs = instance.get_dialogs()
+    if actual_dialogs[1].dialog_id < actual_dialogs[0].dialog_id:
+        temp = actual_dialogs[0]
+        actual_dialogs[0] = actual_dialogs[1]
+        actual_dialogs[1] = temp
+
+    assert len(actual_dialogs) == len(true_dialogs), "List does not match the returned values."
+    for true, actual in zip(true_dialogs, actual_dialogs):
+        assert true == actual, "List does not match the returned values."
+
+    instance.delete_dialog(dialog.dialog_id)
+    true_dialogs.remove(dialog)
+    actual_dialogs = instance.get_dialogs()
+
+    assert len(actual_dialogs) == len(true_dialogs), "List must not include deleted dialogs."
+    for true, actual in zip(true_dialogs, actual_dialogs):
+        assert true == actual, "List must not include deleted dialogs."
+
+@pytest.mark.parametrize(**test_params)
 def test_get_dialog_count(dao_type, init_factory):
     init_args : dict = init_factory()
     instance : BaseDialogDAO = dao_type(**init_args)

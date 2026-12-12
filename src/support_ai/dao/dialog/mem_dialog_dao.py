@@ -125,3 +125,9 @@ class MemDialogDAO(BaseDialogDAO):
 
         context.subanswers[context.subanswers.index(old)] = ins
         self.subans_map[subans.subans_id] = ins
+
+    def get_dialogs(self) -> list[Dialog]:
+        result = []
+        for ctx in self.dialogs.values():
+            result.append(copy(ctx.dialog))
+        return result

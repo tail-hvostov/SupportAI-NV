@@ -1,9 +1,10 @@
-from flask import Blueprint, request, jsonify, render_template
+from flask import Blueprint, request, jsonify
 from threading import Lock
-from support_ai.web.schemas import (
+from support_ai.web.routes.schemas import (
     AskBody,
     AskResponse,
     AddBody,
+    GetDialogsResponse,
     GitlabBody,
     PushMessagesBody,
     QueryDialogBody,
@@ -37,13 +38,6 @@ api = SpecTree("flask", title="SupportAI API", version="2.0")
 
 def __dump_dataclass(obj : object) -> dict:
     return TypeAdapter(type(obj)).dump_python(obj)
-
-@api_bp.route('/')
-def index():
-    """
-    Метод вызова html файла (сайта).
-    """
-    return render_template('index.html')
 
 @api_bp.route('/ask', methods=['POST'])
 @api.validate(
@@ -153,7 +147,7 @@ def sys_prompt(json : SysPromptBody):
     Возвращает json при успешном изменении или ошибку при неудаче
     """
     with lock:
-        rag.change_sys_prompt(json.message)
+        rag.change_system_prompt(json.message)
     return "", 204
 
 @api_bp.route('/wipe', methods=['DELETE'])
@@ -247,3 +241,15 @@ def parse_attachment(form : ParseAttachmentForm):
         Path(filename).unlink(missing_ok=True)
     
     return "", 201
+
+@api_bp.route('/v2/dialogs', methods=['GET'])
+@api.validate(
+    resp=Response(HTTP_200=GetDialogsResponse)
+)
+def get_dialogs():
+    """
+    Возвращает список существующих диалогов.
+    """
+    with lock:
+        ids = rag.get_dialogs()
+    return ids, 200

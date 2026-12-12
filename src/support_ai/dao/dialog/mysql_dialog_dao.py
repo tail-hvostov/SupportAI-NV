@@ -150,3 +150,9 @@ class MySQLDialogDAO(BaseDialogDAO):
                 session.commit()
             else:
                 raise DAOObjectNotFoundException(f"There is not a subanswer with id={subans.subans_id}")
+
+    def get_dialogs(self) -> list[Dialog]:
+        with Session(self.engine) as session:
+            request = select(MySQLDialog)
+            result = session.scalars(request).all()
+            return [MySQLDialogDAO.__convert_dialog_to_outer(i) for i in result]

@@ -88,3 +88,10 @@ class BaseDialogDAO(ABC):
         Обновляет указанный промежуточный ответ.
         """
         pass
+
+    @abstractmethod
+    def get_dialogs(self) -> list[Dialog]:
+        """
+        Возвращает список всех диалогов.
+        """
+        pass

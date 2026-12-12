@@ -25,6 +25,7 @@ from support_ai.rag.context import get_context, get_context_to_update
 from support_ai.rag.dtos import (
     RAGAskOptions,
     RAGAskResponse,
+    RAGDialogHeader,
     RAGDialogMessage,
     RAGDialogMessageOrigins,
     RAGGitlabLoadingOptions,
@@ -80,7 +81,6 @@ class RAG:
     reranker : BaseReranker | None
     quan_dao : BaseQuanDAO
     dialog_dao : BaseDialogDAO
-    sys_prompt : str
     config : RAGConfig
     request_splitter : RequestSplitter
     answer_comparator : AnswerComparator
@@ -95,18 +95,18 @@ class RAG:
         self.reranker = reranker
         self.quan_dao = quan_dao
         self.dialog_dao = dialog_dao
-        self.sys_prompt = self.config.system_prompt.strip()
+        self.config.system_prompt = self.config.system_prompt.strip()
         self.request_splitter = RequestSplitter(generator, dialog_dao, self.config.request_split)
         self.answer_comparator = AnswerComparator(encoder, self.config.answer_comp)
 
         self.stop_words_collection = generator.add_stop_words_collection(["Вопрос пользователя:", "Конец ответа", "Пример"])
 
-    def change_sys_prompt(self, prompt: str):
+    def change_system_prompt(self, prompt: str):
         """
         Метод, который изменяет системный промпт на новый.
         prompt - новый системный промпт в формате строки (str).
         """
-        self.sys_prompt = prompt
+        self.config.system_prompt = prompt
 
     @staticmethod
     def __format_encoder_passage(quan : Quan) -> str:
@@ -157,7 +157,7 @@ class RAG:
             print(ans, end="\n\n")
 
         context = get_context(similar_quans)
-        answer = self.generator.generate_text(self.sys_prompt, context, question, self.stop_words_collection)
+        answer = self.generator.generate_text(self.config.system_prompt, context, question, self.stop_words_collection)
         return DialogSubanswer(0, dialog_id, question, answer, [i.id for i in similar_ans])
     
     def __retrieve_similar_answers(self, question : str) -> list[SignedQuan]:
@@ -334,6 +334,12 @@ class RAG:
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
 
+    def get_dialogs(self) -> list[RAGDialogHeader]:
+        """
+        Возвращает список идентификаторов существующих диалогов.
+        """
+        return [RAGDialogHeader(i.dialog_id, RAG.__dialog_state_to_outer(i.state)) for i in self.dialog_dao.get_dialogs()]
+
     def query_dialog(self, options : RAGQueryDialogOptions) -> RAGQueryDialogResponse:
         """
         Метод для проверки состояния диалога.
@@ -488,7 +494,7 @@ class RAG:
                 old_answer
             )
 
-            new_answer = self.generator.generate_text(self.sys_prompt, context, question, self.stop_words_collection)
+            new_answer = self.generator.generate_text(self.config.system_prompt, context, question, self.stop_words_collection)
             new_questions.append(old_question)
             new_answers.append(new_answer)
         
