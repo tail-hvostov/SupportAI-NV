@@ -1,26 +1,21 @@
 from pydantic import (
     BaseModel,
     RootModel,
-    Field
+    Field,
+    model_validator
 )
 from support_ai.rag.dtos import (
-    RAGAskOptions,
     RAGAskResponse,
     RAGDialogHeader,
     RAGGitlabLoadingOptions,
     RAGPushMessagesOptions,
     RAGQueryDialogResponse,
     RAGRegenerateOptions,
-    RAGReviewOptions,
+    RAGReviewParagraph,
     RAGReviewResponse,
+    RAGReviewSubanswer,
     RAGSubanswer
 )
-
-class AskBody(BaseModel, RAGAskOptions):
-    pass
-
-class ReviewBody(BaseModel, RAGReviewOptions):
-    pass
 
 class PushMessagesBody(BaseModel, RAGPushMessagesOptions):
     pass
@@ -51,12 +46,6 @@ class RegenerateBody(BaseModel, RAGRegenerateOptions):
 class ParseAttachmentForm(BaseModel, RAGGitlabLoadingOptions):
     pass
 
-class AskResponse(BaseModel, RAGAskResponse):
-    pass
-
-class ReviewResponse(BaseModel, RAGReviewResponse):
-    pass
-
 class RegenerateResponse(BaseModel, RAGSubanswer):
     pass
 
@@ -65,6 +54,30 @@ class GetDialogQuery(BaseModel):
     message_count : int | None = Field(default=None, description="Количество возвращаемых сообщений. Пустое значение означает, что нужно включить все сообщения.", ge=0)
     include_subanswers : bool = Field(default=False, description="Флаг, говорящий о том, нужно ли включать промежуточные ответы в вывод.")
 
+class AskBody(BaseModel):
+    incoming_requests : list[str] = Field(min_length=1, description="Список новых сообщений пользователя.")
+
+class ReviewBody(BaseModel):
+    """
+    DTO для оценки и ручной доработки ответа.
+    Если в списке отсутствует id какого-либо промежуточного ответа, то он считается отклонённым.
+    """
+    split_complete : bool = Field(description="Флаг, обозначающий правильность расчленения запроса. Может использоваться для статистики.")
+    content : list[RAGReviewParagraph | RAGReviewSubanswer] = Field(description="Список, представляющий конечный вид полного ответа на запрос, составленный из отредактированных промежуточных ответов и дополнительных вставок.")
+
+    @model_validator(mode="after")
+    def check_subans_uniqueness(self) -> 'ReviewBody':
+        expected_len = 0
+        subans_ids = set()
+
+        for item in self.content:
+            if isinstance(item, RAGReviewSubanswer):
+                expected_len += 1
+                subans_ids.add(item.subans_id)
+                if len(subans_ids) != expected_len:
+                    raise ValueError("Subanswers' ids must be unique.")
+        return self
+
 class SystemPromptBody(BaseModel):
     message : str
 
@@ -72,6 +85,12 @@ class GetDialogsResponse(RootModel[list[RAGDialogHeader]]):
     pass
 
 class GetDialogResponse(BaseModel, RAGQueryDialogResponse):
+    pass
+
+class AskResponse(BaseModel, RAGAskResponse):
+    pass
+
+class ReviewResponse(BaseModel, RAGReviewResponse):
     pass
 
 class ErrorResponse(BaseModel):

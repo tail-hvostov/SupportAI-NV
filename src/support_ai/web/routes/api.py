@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from threading import Lock
-from support_ai.rag.dtos import RAGQueryDialogOptions
+from support_ai.rag.dtos import RAGAskOptions, RAGQueryDialogOptions, RAGReviewOptions
 from support_ai.web.routes.schemas import (
     AskBody,
     AskResponse,
@@ -39,34 +39,6 @@ api = SpecTree("flask", title="SupportAI API", version="2.0")
 
 def __dump_dataclass(obj : object) -> dict:
     return TypeAdapter(type(obj)).dump_python(obj)
-
-@api_bp.route('/ask', methods=['POST'])
-@api.validate(
-    json=AskBody,
-    resp=Response(HTTP_200=AskResponse, HTTP_404=ErrorResponse, HTTP_409=ErrorResponse)
-)
-def ask(json : AskBody):
-    """
-    Метод для отправки последних сообщений пользователя с целью формирования прототипа ответа.
-    """
-    with lock:
-        res = rag.ask(json)
-    response = AskResponse(**__dump_dataclass(res))
-    return jsonify(response.model_dump()), 200
-
-@api_bp.route('/review', methods=['POST'])
-@api.validate(
-    json=ReviewBody,
-    resp=Response(HTTP_200=ReviewResponse, HTTP_404=ErrorResponse, HTTP_409=ErrorResponse)
-)
-def review(json : ReviewBody):
-    """
-    Метод для оценки и редактирования прототипа ответа.
-    """
-    with lock:
-        res = rag.review(json)
-    response = ReviewResponse(**__dump_dataclass(res))
-    return jsonify(response.model_dump()), 200
 
 @api_bp.route('/push_messages', methods=['POST'])
 @api.validate(
@@ -227,6 +199,21 @@ def get_dialogs():
         ids = rag.get_dialogs()
     return ids, 200
 
+@api_bp.route("/v2/dialogs", methods=['PUT'])
+@api.validate(
+    json=AskBody,
+    resp=Response(HTTP_200=AskResponse, HTTP_404=ErrorResponse, HTTP_409=ErrorResponse)
+)
+def ask_in_new_dialog(json : AskBody):
+    """
+    Метод для отправки последних сообщений пользователя с целью формирования прототипа ответа. Работает в новом диалоге.
+    """
+    options = RAGAskOptions(None, json.incoming_requests)
+    with lock:
+        res = rag.ask(options)
+    response = AskResponse(**__dump_dataclass(res))
+    return jsonify(response.model_dump()), 200
+
 @api_bp.route("/v2/dialogs/<int:dialog_id>", methods=['GET'])
 @api.validate(
     query=GetDialogQuery,
@@ -240,6 +227,36 @@ def get_dialog(dialog_id : int, query : GetDialogQuery):
     with lock:
         res = rag.query_dialog(options)
     response = GetDialogResponse(**__dump_dataclass(res))
+    return jsonify(response.model_dump()), 200
+
+@api_bp.route("/v2/dialogs/<int:dialog_id>/ask", methods=['POST'])
+@api.validate(
+    json=AskBody,
+    resp=Response(HTTP_200=AskResponse, HTTP_404=ErrorResponse, HTTP_409=ErrorResponse)
+)
+def ask(dialog_id : int, json : AskBody):
+    """
+    Метод для отправки последних сообщений пользователя с целью формирования прототипа ответа.
+    """
+    options = RAGAskOptions(dialog_id, json.incoming_requests)
+    with lock:
+        res = rag.ask(options)
+    response = AskResponse(**__dump_dataclass(res))
+    return jsonify(response.model_dump()), 200
+
+@api_bp.route("/v2/dialogs/<int:dialog_id>/review", methods=['POST'])
+@api.validate(
+    json=ReviewBody,
+    resp=Response(HTTP_200=ReviewResponse, HTTP_404=ErrorResponse, HTTP_409=ErrorResponse)
+)
+def review(dialog_id : int, json : ReviewBody):
+    """
+    Метод для оценки и редактирования прототипа ответа.
+    """
+    options = RAGReviewOptions(dialog_id, json.split_complete, json.content)
+    with lock:
+        res = rag.review(options)
+    response = ReviewResponse(**__dump_dataclass(res))
     return jsonify(response.model_dump()), 200
 
 @api_bp.route("/v2/dialogs/<int:dialog_id>", methods=['DELETE'])
