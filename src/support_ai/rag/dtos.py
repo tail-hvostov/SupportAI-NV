@@ -114,9 +114,9 @@ class RAGPushMessagesOptions:
     messages : list[RAGDialogMessage] = Field(description="Список новых сообщений.", min_length=1)
 
 class RAGRegenerateStrategies(str, Enum):
-    FINE = "approved"
+    FINE = "fine"
     """Перегенерация ответов за счёт штрафов."""
-    SAMPLING = "replaced"
+    SAMPLING = "sampling"
     """Переформулировка ответа с помощью сэмплирования."""
 
 @dataclass

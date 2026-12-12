@@ -10,7 +10,7 @@ from support_ai.rag.dtos import (
     RAGGitlabLoadingOptions,
     RAGPushMessagesOptions,
     RAGQueryDialogResponse,
-    RAGRegenerateOptions,
+    RAGRegenerateStrategies,
     RAGReviewParagraph,
     RAGReviewResponse,
     RAGReviewSubanswer,
@@ -19,9 +19,6 @@ from support_ai.rag.dtos import (
 
 class PushMessagesBody(BaseModel, RAGPushMessagesOptions):
     pass
-
-class ResetDialogBody(BaseModel):
-    dialog_id : int
 
 class AddBody(BaseModel):
     questions : list[str]
@@ -40,9 +37,6 @@ class UpdateQuanBody(BaseModel):
     question : str
     answer : str
 
-class RegenerateBody(BaseModel, RAGRegenerateOptions):
-    pass
-
 class ParseAttachmentForm(BaseModel, RAGGitlabLoadingOptions):
     pass
 
@@ -56,6 +50,10 @@ class GetDialogQuery(BaseModel):
 
 class AskBody(BaseModel):
     incoming_requests : list[str] = Field(min_length=1, description="Список новых сообщений пользователя.")
+
+class RegenerateBody(BaseModel):
+    correct_question : str | None = Field(default=None, description="Корректная формулировка промежуточного запроса.")
+    strategy : RAGRegenerateStrategies = Field(default=RAGRegenerateStrategies.SAMPLING, description="Способ перегенерации.")
 
 class ReviewBody(BaseModel):
     """

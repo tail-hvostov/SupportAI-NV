@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from threading import Lock
-from support_ai.rag.dtos import RAGAskOptions, RAGQueryDialogOptions, RAGReviewOptions
+from support_ai.rag.dtos import RAGAskOptions, RAGQueryDialogOptions, RAGRegenerateOptions, RAGReviewOptions
 from support_ai.web.routes.schemas import (
     AskBody,
     AskResponse,
@@ -12,7 +12,6 @@ from support_ai.web.routes.schemas import (
     GetDialogResponse,
     RegenerateBody,
     RegenerateResponse,
-    ResetDialogBody,
     ReviewBody,
     ReviewResponse,
     SystemPromptBody,
@@ -51,19 +50,6 @@ def push_messages(json : PushMessagesBody):
     """
     with lock:
         rag.push_messages(json)
-    return "", 204
-
-@api_bp.route('/reset_dialog', methods=['POST'])
-@api.validate(
-    json=ResetDialogBody,
-    resp=Response(HTTP_204=None, HTTP_404=ErrorResponse)
-)
-def reset_dialog(json : ResetDialogBody):
-    """
-    Метод для сброса диалога в состояние ожидания новых запросов.
-    """
-    with lock:
-        rag.reset_dialog(json.dialog_id)
     return "", 204
 
 @api_bp.route('/add', methods=['POST'])
@@ -142,21 +128,6 @@ def update_qa(json : UpdateQuanBody):
     with lock:
         rag.update_quan(json.question, json.answer)
     return "", 204
-
-@api_bp.route('/regenerate', methods=['POST'])
-@api.validate(
-    json=RegenerateBody,
-    resp=Response(HTTP_200=RegenerateResponse, HTTP_404=ErrorResponse)
-)
-def regenerate(json : RegenerateBody):
-    """
-    Отдаёт новый ответ на вопрос.
-    В зависимости от стратегии указанные вопросы-ответы могут быть оштрафованы.
-    """
-    with lock:
-        res = rag.regenerate(json)
-    response = RegenerateResponse(**__dump_dataclass(res))
-    return jsonify(response.model_dump()), 200
 
 @api_bp.route('/parse_attachment', methods=['PUT'])
 @api.validate(
@@ -259,6 +230,18 @@ def review(dialog_id : int, json : ReviewBody):
     response = ReviewResponse(**__dump_dataclass(res))
     return jsonify(response.model_dump()), 200
 
+@api_bp.route("/v2/dialogs/<int:dialog_id>/reset", methods=['POST'])
+@api.validate(
+    resp=Response(HTTP_204=None, HTTP_404=ErrorResponse)
+)
+def reset_dialog(dialog_id : int):
+    """
+    Метод для сброса диалога в состояние ожидания новых запросов.
+    """
+    with lock:
+        rag.reset_dialog(dialog_id)
+    return "", 204
+
 @api_bp.route("/v2/dialogs/<int:dialog_id>", methods=['DELETE'])
 @api.validate(
     resp=Response(HTTP_204=None)
@@ -270,6 +253,22 @@ def delete_dialog(dialog_id : int):
     with lock:
         rag.delete_dialog(dialog_id)
     return "", 204
+
+@api_bp.route("/v2/subanswers/<int:subans_id>/regenerate", methods=['POST'])
+@api.validate(
+    json=RegenerateBody,
+    resp=Response(HTTP_200=RegenerateResponse, HTTP_404=ErrorResponse)
+)
+def regenerate(subans_id : int, json : RegenerateBody):
+    """
+    Отдаёт новый ответ на вопрос.
+    В зависимости от стратегии некоторые вопросы-ответы могут быть оштрафованы.
+    """
+    options = RAGRegenerateOptions(subans_id, json.correct_question, json.strategy)
+    with lock:
+        res = rag.regenerate(options)
+    response = RegenerateResponse(**__dump_dataclass(res))
+    return jsonify(response.model_dump()), 200
 
 @api_bp.route('/v2/system_prompt', methods=['PATCH'])
 @api.validate(
