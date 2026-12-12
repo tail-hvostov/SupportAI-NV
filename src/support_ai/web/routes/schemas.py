@@ -7,8 +7,8 @@ from pydantic import (
 from support_ai.rag.dtos import (
     RAGAskResponse,
     RAGDialogHeader,
+    RAGDialogMessage,
     RAGGitlabLoadingOptions,
-    RAGPushMessagesOptions,
     RAGQueryDialogResponse,
     RAGRegenerateStrategies,
     RAGReviewParagraph,
@@ -16,9 +16,6 @@ from support_ai.rag.dtos import (
     RAGReviewSubanswer,
     RAGSubanswer
 )
-
-class PushMessagesBody(BaseModel, RAGPushMessagesOptions):
-    pass
 
 class AddBody(BaseModel):
     questions : list[str]
@@ -75,6 +72,9 @@ class ReviewBody(BaseModel):
                 if len(subans_ids) != expected_len:
                     raise ValueError("Subanswers' ids must be unique.")
         return self
+
+class PushMessagesBody(BaseModel):
+    messages : list[RAGDialogMessage] = Field(description="Список новых сообщений.", min_length=1)
 
 class SystemPromptBody(BaseModel):
     message : str

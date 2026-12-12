@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from threading import Lock
-from support_ai.rag.dtos import RAGAskOptions, RAGQueryDialogOptions, RAGRegenerateOptions, RAGReviewOptions
+from support_ai.rag.dtos import RAGAskOptions, RAGPushMessagesOptions, RAGQueryDialogOptions, RAGRegenerateOptions, RAGReviewOptions
 from support_ai.web.routes.schemas import (
     AskBody,
     AskResponse,
@@ -38,19 +38,6 @@ api = SpecTree("flask", title="SupportAI API", version="2.0")
 
 def __dump_dataclass(obj : object) -> dict:
     return TypeAdapter(type(obj)).dump_python(obj)
-
-@api_bp.route('/push_messages', methods=['POST'])
-@api.validate(
-    json=PushMessagesBody,
-    resp=Response(HTTP_204=None, HTTP_404=ErrorResponse, HTTP_409=ErrorResponse)
-)
-def push_messages(json : PushMessagesBody):
-    """
-    Метод "проталкивания" сообщений в конец диалога. Для успешного выполнения диалог должен ожидать новых запросов.
-    """
-    with lock:
-        rag.push_messages(json)
-    return "", 204
 
 @api_bp.route('/add', methods=['POST'])
 @api.validate(
@@ -240,6 +227,20 @@ def reset_dialog(dialog_id : int):
     """
     with lock:
         rag.reset_dialog(dialog_id)
+    return "", 204
+
+@api_bp.route("/v2/dialogs/<int:dialog_id>/push_messages", methods=['POST'])
+@api.validate(
+    json=PushMessagesBody,
+    resp=Response(HTTP_204=None, HTTP_404=ErrorResponse, HTTP_409=ErrorResponse)
+)
+def push_messages(dialog_id : int, json : PushMessagesBody):
+    """
+    Метод "проталкивания" сообщений в конец диалога. Для успешного выполнения диалог должен ожидать новых запросов.
+    """
+    options = RAGPushMessagesOptions(dialog_id, json.messages)
+    with lock:
+        rag.push_messages(options)
     return "", 204
 
 @api_bp.route("/v2/dialogs/<int:dialog_id>", methods=['DELETE'])
