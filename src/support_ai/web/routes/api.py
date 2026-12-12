@@ -39,54 +39,6 @@ api = SpecTree("flask", title="SupportAI API", version="2.0")
 def __dump_dataclass(obj : object) -> dict:
     return TypeAdapter(type(obj)).dump_python(obj)
 
-@api_bp.route('/wipe', methods=['DELETE'])
-@api.validate(
-    resp=Response(HTTP_204=None)
-)
-def wipe():
-    """
-    Метод вызова очистки Qdrant.
-    Возвращает json при успешном удалении.
-    """
-    with lock:
-        rag.wipe()
-    return "", 204
-
-@api_bp.route('/update_questions_answers', methods=['PUT'])
-@api.validate(
-    json=UpdateQuansBody,
-    resp=Response(HTTP_204=None)
-)
-def update_questions_answers(json : UpdateQuansBody):
-    """
-    Вызов метода по смене существующих ответов на вопросы на новые (определенная тематика).
-    Пример: у нас есть 100 схожих опросов по оплате ведомости, ответы связаны с оплатой через ЕРИП.
-    Мы поменяли оплату и теперь платим через ОПЛАТИ, старые ответы на вопросы надо поменять.
-    !!! все 100 вопросов не получится поменять, можно только часть, а остальное только вручную.
-    Ответы не тупо заменяются, а прогоняются через нейронку.
-
-    Возвращает json при успешном обновлении или ошибку при неудаче
-    """
-    with lock:
-        rag.update_quan_group(json.question, json.answer, json.num_questions)
-    return "", 204
-    
-@api_bp.route('/update_qa', methods=['PUT'])
-@api.validate(
-    json=UpdateQuanBody,
-    resp=Response(HTTP_204=None, HTTP_404=ErrorResponse)
-)
-def update_qa(json : UpdateQuanBody):
-    """
-    Вызов метода по смене существующего ответа на вопрос на новый ответ. Это дополнение к методу update_quastions_answers().
-    Данный метод реализует смену конкретного ответа на вопрос.
-
-    Возвращает json при успешном обновлении или ошибку при неудаче
-    """
-    with lock:
-        rag.update_quan(json.question, json.answer)
-    return "", 204
-
 @api_bp.route('/v2/dialogs', methods=['GET'])
 @api.validate(
     resp=Response(HTTP_200=GetDialogsResponse)
@@ -243,7 +195,7 @@ def parse_gitlab(json : GitlabBody):
         rag.parse_remote_gitlab(json.url, json.token, json)
     return "", 204
 
-@api_bp.route('v2/quans/import_from_file', methods=['PUT'])
+@api_bp.route('/v2/quans/import_from_file', methods=['PUT'])
 @api.validate(
     form=ParseAttachmentForm,
     resp=Response(HTTP_204=None, HTTP_424=ErrorResponse),
@@ -271,6 +223,55 @@ def parse_attachment(form : ParseAttachmentForm):
     finally:
         Path(filename).unlink(missing_ok=True)
     
+    return "", 204
+
+@api_bp.route('/v2/quans/update_single', methods=['PATCH'])
+@api.validate(
+    json=UpdateQuanBody,
+    resp=Response(HTTP_204=None, HTTP_404=ErrorResponse),
+    tags=["quan-updating", "useless"]
+)
+def update_qa(json : UpdateQuanBody):
+    """
+    Вызов метода по смене существующего ответа на вопрос на новый ответ. Это дополнение к методу update_quastions_answers().
+    Данный метод реализует смену конкретного ответа на вопрос.
+
+    Метод достаточно бесполезный и оставлен для обратной совместимости с проектом предшественника.
+    """
+    with lock:
+        rag.update_quan(json.question, json.answer)
+    return "", 204
+
+@api_bp.route('/v2/quans', methods=['PATCH'])
+@api.validate(
+    json=UpdateQuansBody,
+    resp=Response(HTTP_204=None),
+    tags=["quan-updating", "useless"]
+)
+def update_questions_answers(json : UpdateQuansBody):
+    """
+    Вызов метода по смене существующих ответов на вопросы на новые (определенная тематика).
+    Пример: у нас есть 100 схожих опросов по оплате ведомости, ответы связаны с оплатой через ЕРИП.
+    Мы поменяли оплату и теперь платим через ОПЛАТИ, старые ответы на вопросы надо поменять.
+    !!! Все 100 вопросов не получится поменять, можно только часть, а остальное только вручную.
+    Ответы не тупо заменяются, а прогоняются через нейронку.
+
+    Метод достаточно бесполезный и оставлен для обратной совместимости с проектом предшественника.
+    """
+    with lock:
+        rag.update_quan_group(json.question, json.answer, json.num_questions)
+    return "", 204
+
+@api_bp.route('/v2/quans', methods=['DELETE'])
+@api.validate(
+    resp=Response(HTTP_204=None)
+)
+def wipe_quans():
+    """
+    Метод вызова очистки Qdrant.
+    """
+    with lock:
+        rag.wipe()
     return "", 204
 
 @api_bp.route('/v2/system_prompt', methods=['PATCH'])

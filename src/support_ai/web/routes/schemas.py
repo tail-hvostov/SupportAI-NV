@@ -17,15 +17,6 @@ from support_ai.rag.dtos import (
     RAGSubanswer
 )
 
-class UpdateQuansBody(BaseModel):
-    question : str
-    answer : str
-    num_questions : int
-
-class UpdateQuanBody(BaseModel):
-    question : str
-    answer : str
-
 class RegenerateResponse(BaseModel, RAGSubanswer):
     pass
 
@@ -90,6 +81,15 @@ class GitlabBody(BaseModel, RAGGitlabLoadingOptions):
 
 class ParseAttachmentForm(BaseModel, RAGGitlabLoadingOptions):
     pass
+
+class UpdateQuanBody(BaseModel):
+    question : str
+    answer : str
+
+class UpdateQuansBody(BaseModel):
+    question : str
+    answer : str
+    num_questions : int
 
 class ErrorResponse(BaseModel):
     error : str
