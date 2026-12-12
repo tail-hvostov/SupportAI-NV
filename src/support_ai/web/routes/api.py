@@ -15,7 +15,7 @@ from support_ai.web.routes.schemas import (
     ResetDialogBody,
     ReviewBody,
     ReviewResponse,
-    SysPromptBody,
+    SystemPromptBody,
     UpdateQuansBody,
     UpdateQuanBody,
     ParseAttachmentForm,
@@ -254,12 +254,12 @@ def delete_dialog(dialog_id : int):
         rag.delete_dialog(dialog_id)
     return "", 204
 
-@api_bp.route('/v2/system_prompt', methods=['POST'])
+@api_bp.route('/v2/system_prompt', methods=['PATCH'])
 @api.validate(
-    json=SysPromptBody,
+    json=SystemPromptBody,
     resp=Response(HTTP_204=None)
 )
-def sys_prompt(json : SysPromptBody):
+def system_prompt(json : SystemPromptBody):
     """
     Вызов метода по смене системного промпта.
     """

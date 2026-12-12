@@ -36,9 +36,6 @@ class GitlabBody(BaseModel, RAGGitlabLoadingOptions):
     url : str
     token : str
 
-class SysPromptBody(BaseModel):
-    message : str
-
 class UpdateQuansBody(BaseModel):
     question : str
     answer : str
@@ -67,6 +64,9 @@ class GetDialogQuery(BaseModel):
     include_messages : bool = Field(default=False, description="Флаг, говорящий о том, нужно ли включать сообщения в вывод.")
     message_count : int | None = Field(default=None, description="Количество возвращаемых сообщений. Пустое значение означает, что нужно включить все сообщения.", ge=0)
     include_subanswers : bool = Field(default=False, description="Флаг, говорящий о том, нужно ли включать промежуточные ответы в вывод.")
+
+class SystemPromptBody(BaseModel):
+    message : str
 
 class GetDialogsResponse(RootModel[list[RAGDialogHeader]]):
     pass
