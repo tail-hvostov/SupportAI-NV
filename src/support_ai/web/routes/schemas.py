@@ -1,11 +1,14 @@
-from pydantic import BaseModel, RootModel
+from pydantic import (
+    BaseModel,
+    RootModel,
+    Field
+)
 from support_ai.rag.dtos import (
     RAGAskOptions,
     RAGAskResponse,
     RAGDialogHeader,
     RAGGitlabLoadingOptions,
     RAGPushMessagesOptions,
-    RAGQueryDialogOptions,
     RAGQueryDialogResponse,
     RAGRegenerateOptions,
     RAGReviewOptions,
@@ -17,9 +20,6 @@ class AskBody(BaseModel, RAGAskOptions):
     pass
 
 class ReviewBody(BaseModel, RAGReviewOptions):
-    pass
-
-class QueryDialogBody(BaseModel, RAGQueryDialogOptions):
     pass
 
 class PushMessagesBody(BaseModel, RAGPushMessagesOptions):
@@ -60,13 +60,18 @@ class AskResponse(BaseModel, RAGAskResponse):
 class ReviewResponse(BaseModel, RAGReviewResponse):
     pass
 
-class QueryDialogResponse(BaseModel, RAGQueryDialogResponse):
-    pass
-
 class RegenerateResponse(BaseModel, RAGSubanswer):
     pass
 
+class GetDialogQuery(BaseModel):
+    include_messages : bool = Field(default=False, description="Флаг, говорящий о том, нужно ли включать сообщения в вывод.")
+    message_count : int | None = Field(default=None, description="Количество возвращаемых сообщений. Пустое значение означает, что нужно включить все сообщения.", ge=0)
+    include_subanswers : bool = Field(default=False, description="Флаг, говорящий о том, нужно ли включать промежуточные ответы в вывод.")
+
 class GetDialogsResponse(RootModel[list[RAGDialogHeader]]):
+    pass
+
+class GetDialogResponse(BaseModel, RAGQueryDialogResponse):
     pass
 
 class ErrorResponse(BaseModel):

@@ -1,14 +1,15 @@
 from flask import Blueprint, request, jsonify
 from threading import Lock
+from support_ai.rag.dtos import RAGQueryDialogOptions
 from support_ai.web.routes.schemas import (
     AskBody,
     AskResponse,
     AddBody,
+    GetDialogQuery,
     GetDialogsResponse,
     GitlabBody,
     PushMessagesBody,
-    QueryDialogBody,
-    QueryDialogResponse,
+    GetDialogResponse,
     RegenerateBody,
     RegenerateResponse,
     ResetDialogBody,
@@ -67,20 +68,6 @@ def review(json : ReviewBody):
     response = ReviewResponse(**__dump_dataclass(res))
     return jsonify(response.model_dump()), 200
 
-@api_bp.route('/query_dialog', methods=['GET'])
-@api.validate(
-    json=QueryDialogBody,
-    resp=Response(HTTP_200=QueryDialogResponse, HTTP_404=ErrorResponse)
-)
-def query_dialog(json : QueryDialogBody):
-    """
-    Метод для проверки состояния диалога в системе.
-    """
-    with lock:
-        res = rag.query_dialog(json)
-    response = ReviewResponse(**__dump_dataclass(res))
-    return jsonify(response.model_dump()), 200
-
 @api_bp.route('/push_messages', methods=['POST'])
 @api.validate(
     json=PushMessagesBody,
@@ -135,20 +122,6 @@ def parse_gitlab(json : GitlabBody):
     with lock:
         rag.parse_remote_gitlab(json.url, json.token, json)
     return "", 201
-
-@api_bp.route('/sys_prompt', methods=['POST'])
-@api.validate(
-    json=SysPromptBody,
-    resp=Response(HTTP_204=None)
-)
-def sys_prompt(json : SysPromptBody):
-    """
-    Вызов метода по смене системного промпта.
-    Возвращает json при успешном изменении или ошибку при неудаче
-    """
-    with lock:
-        rag.change_system_prompt(json.message)
-    return "", 204
 
 @api_bp.route('/wipe', methods=['DELETE'])
 @api.validate(
@@ -254,7 +227,22 @@ def get_dialogs():
         ids = rag.get_dialogs()
     return ids, 200
 
-@api_bp.route("/api/v2/dialogs/<int:dialog_id>", methods=['DELETE'])
+@api_bp.route("/v2/dialogs/<int:dialog_id>", methods=['GET'])
+@api.validate(
+    query=GetDialogQuery,
+    resp=Response(HTTP_200=GetDialogResponse, HTTP_404=ErrorResponse)
+)
+def get_dialog(dialog_id : int, query : GetDialogQuery):
+    """
+    Метод для проверки состояния диалога в системе.
+    """
+    options = RAGQueryDialogOptions(dialog_id, query.include_messages, query.message_count, query.include_subanswers)
+    with lock:
+        res = rag.query_dialog(options)
+    response = GetDialogResponse(**__dump_dataclass(res))
+    return jsonify(response.model_dump()), 200
+
+@api_bp.route("/v2/dialogs/<int:dialog_id>", methods=['DELETE'])
 @api.validate(
     resp=Response(HTTP_204=None)
 )
@@ -264,4 +252,17 @@ def delete_dialog(dialog_id : int):
     """
     with lock:
         rag.delete_dialog(dialog_id)
+    return "", 204
+
+@api_bp.route('/v2/system_prompt', methods=['POST'])
+@api.validate(
+    json=SysPromptBody,
+    resp=Response(HTTP_204=None)
+)
+def sys_prompt(json : SysPromptBody):
+    """
+    Вызов метода по смене системного промпта.
+    """
+    with lock:
+        rag.change_system_prompt(json.message)
     return "", 204
