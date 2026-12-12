@@ -46,8 +46,12 @@ class MySQLDialogDAO(BaseDialogDAO):
         with Session(self.engine) as session:
             params = dataclasses.asdict(dialog)
             params.pop("dialog_id")
-            ins = insert(MySQLDialog).values(**params).returning(MySQLDialog)
-            result = MySQLDialogDAO.__convert_dialog_to_outer(session.execute(ins).scalar_one())
+            inner = MySQLDialog(**params)
+            session.add(inner)
+            # MySQL не поддерживает INSERT ... RETURNING, поэтому id
+            # генерируется на стороне БД и подтягивается после flush.
+            session.flush()
+            result = MySQLDialogDAO.__convert_dialog_to_outer(inner)
             session.commit()
             return result
 
