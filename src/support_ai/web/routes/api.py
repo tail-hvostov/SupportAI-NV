@@ -253,3 +253,15 @@ def get_dialogs():
     with lock:
         ids = rag.get_dialogs()
     return ids, 200
+
+@api_bp.route("/api/v2/dialogs/<int:dialog_id>", methods=['DELETE'])
+@api.validate(
+    resp=Response(HTTP_204=None)
+)
+def delete_dialog(dialog_id : int):
+    """
+    Удаляет диалог по его id.
+    """
+    with lock:
+        rag.delete_dialog(dialog_id)
+    return "", 204

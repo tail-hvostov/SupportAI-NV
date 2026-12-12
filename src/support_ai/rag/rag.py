@@ -397,6 +397,15 @@ class RAG:
         except DAOObjectNotFoundException as e:
             raise ServiceObjectNotFoundException(e.message)
 
+    def delete_dialog(self, dialog_id : int):
+        """
+        Метод для удаления диалога по его id.
+        """
+        try:
+            self.dialog_dao.delete_dialog(dialog_id)
+        except DAOObjectNotFoundException:
+            print("Попытка удалить несуществующий диалог.")
+
     def regenerate(self, options : RAGRegenerateOptions) -> RAGSubanswer:
         """
         Метод для перегенерации отдельных промежуточных ответов.
