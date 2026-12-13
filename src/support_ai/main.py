@@ -5,14 +5,12 @@ from flask_cors import CORS
 import os
 from flask import Flask
 from support_ai.web.constants import (
-    TEMPLATE_FOLDER,
     STATIC_FOLDER,
     UPLOADS_FOLDER
 )
 
 app = Flask(
     __name__,
-    template_folder=TEMPLATE_FOLDER,
     static_folder=STATIC_FOLDER
 )
 

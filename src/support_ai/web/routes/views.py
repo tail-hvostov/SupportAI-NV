@@ -1,12 +1,10 @@
-from flask import Blueprint, render_template
+from flask import Blueprint, current_app
 
 views_bp = Blueprint('views', __name__)
 
 @views_bp.route('/')
 def index():
-
     """
-    Метод возвращает вызов html файла
+    Возвращает новый SPA-клиент, собранный в static/app.
     """
-    
-    return render_template('index.html')
+    return current_app.send_static_file('app/index.html')

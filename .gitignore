@@ -225,3 +225,7 @@ local_models/
 */uploads/*
 .python-version
 .DS_Store
+
+# Frontend (Vue + Vite)
+frontend/node_modules/
+frontend/.vite/
