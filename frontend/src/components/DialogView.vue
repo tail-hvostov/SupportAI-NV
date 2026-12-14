@@ -65,7 +65,7 @@ async function onDelete(): Promise<void> {
       </header>
 
       <div class="dialog-body">
-        <MessageList :messages="messages" />
+        <MessageList :messages="messages" :review-mode="details.dialog_state === 'subanswer_review'" />
 
         <ReviewEditor v-if="details.dialog_state === 'subanswer_review'" />
         <AskBox v-else :busy="dialogsState.busy" @submit="onAsk" />
