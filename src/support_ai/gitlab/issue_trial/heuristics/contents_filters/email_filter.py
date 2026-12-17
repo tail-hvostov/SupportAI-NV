@@ -39,9 +39,6 @@ def purify_from_email(text : str) -> str:
         tag.decompose()
     text = soup.get_text(separator=' ')
 
-    if "20.02.2025 10:45, Yauheni Kolosowski" in text:
-        pass
-
     if r'@' in text:
         parser = EmailReplyParser()
         text = parser.parse_reply(text)
