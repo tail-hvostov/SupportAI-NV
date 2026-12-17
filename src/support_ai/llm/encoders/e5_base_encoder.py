@@ -44,7 +44,7 @@ class E5BaseEncoder(BaseEncoder):
         }
 
     def encode_query(self, inp : str | list[str]) -> np.ndarray:
-        if isinstance(inp, str) and (len(inp) >= self.batch_chunk_size):
+        if not isinstance(inp, str) and (len(inp) >= self.batch_chunk_size):
             embedding = self.encoder.encode_query(
                 inp,
                 normalize_embeddings=True,
@@ -62,7 +62,7 @@ class E5BaseEncoder(BaseEncoder):
         return embedding # pyright: ignore[reportReturnType]
     
     def encode_passage(self, inp : str | list[str]) -> np.ndarray:
-        if isinstance(inp, str) and (len(inp) >= self.batch_chunk_size):
+        if not isinstance(inp, str) and (len(inp) >= self.batch_chunk_size):
             embedding = self.encoder.encode_document(
                 inp, 
                 normalize_embeddings=True,
